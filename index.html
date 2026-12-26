@@ -1,0 +1,156 @@
+<!doctype html><meta charset=utf-8><script>if(!location.search.includes("game=duel"))location.replace("games.html")</script><meta name="viewport" content="width=device-width,initial-scale=1"><title>NEON RAID 3D</title>
+<style>
+body{margin:0;background:#090e22;color:white;font:bold 16px Arial;text-align:center;overflow:hidden;touch-action:none;user-select:none}canvas{position:fixed;inset:0;z-index:-1}main{position:absolute;inset:0;display:grid;place-content:center;background:#06092188}h1{font:italic 1000 9vw Arial;letter-spacing:-.07em;margin:12px;text-shadow:0 6px #462588}b{color:#48f9ff}strong{color:#ff5083}button{border:none;border-radius:9px;padding:14px;background:#50faff;color:#07132a;font:bold 16px Arial;cursor:pointer;margin:4px}button:hover{filter:brightness(1.25)}#net{background:#ff588b}p{font-size:14px;line-height:2}header,footer,#msg,#touch{position:absolute;width:100%;text-shadow:0 2px 6px black}header{top:3%;font-size:clamp(14px,2vw,26px)}footer,#touch{bottom:2%}#msg{top:42%;font-size:clamp(19px,4vw,48px)}#back{position:absolute;left:0;background:#212747;color:white;padding:9px}[hidden]{display:none}
+#shop{position:fixed;inset:0;overflow:auto;background:#070e23ed;padding:4vh 0}#cards{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}article{background:#121e3e;border:1px solid #404e78;border-radius:18px;padding:12px;width:min(24vw,250px);min-width:160px}article img{width:100%;border-radius:12px}h2{margin:10px}article p{color:#b9cbea}#openShop,article button{background:#ffda73}button:disabled{background:#526688;color:white}#wallet{margin:10px}#msg{cursor:pointer}main{overflow:auto}
+@media(max-width:720px){header{top:54px}}</style>
+<a href="games.html" style="position:fixed;top:8px;right:8px;z-index:9;padding:9px 12px;background:#141933ea;color:white;border:1px solid #515d86;border-radius:10px;font:bold 13px Arial;text-decoration:none">☰ 게임 목록</a><header id=hud></header><footer id=help></footer><div id=msg></div>
+<main id=menu><b>◆　 1 V 1　 /　 H E R O　 D U E L　 ◆</b><h1>NEON <b>RAID</b> 3D</h1>
+<div id=wallet></div><div><button id=openShop>캐릭터 상점</button><button id=solo>AI와 대전</button><button id=local style="background:white">한 컴퓨터에서 2인 대전</button><button id=net>같은 Wi-Fi 대전</button></div>
+<p><b>1P　WASD + 스페이스</b>　 /　 <strong>2P　방향키 + 엔터</strong><br>자동 조준　·　라운드 승리 💎 10　·　3점 먼저 따면 승리</p></main>
+<section id=shop hidden><h2>캐릭터 상점　<b id=balance></b></h2><p id=notice></p><div id=cards></div><br><button id=closeShop>메뉴로 돌아가기</button></section>
+<button id=back hidden>⌂</button>
+<div id=touch hidden><button>◀</button><button>▲</button><button>▼</button><button>▶</button><button>공격</button></div>
+<script src="three.min.js"></script><script src="sim.js"></script><script>
+const T=THREE,R=new T.WebGLRenderer({antialias:true}),world=new T.Scene(),cam=new T.PerspectiveCamera(49,1,.1,250),colors=[0x32edff,0xff3565],cube=new T.BoxGeometry()
+document.body.append(R.domElement);R.setClearColor(0x080c21)
+function size(){R.setSize(innerWidth,innerHeight)}size();onresize=size
+world.add(new T.HemisphereLight(0xe4eeff,0x7553ff,1.65));let sun=new T.DirectionalLight(0xfffaff,2);sun.position.set(6,14,8);world.add(sun)
+function box(a,x,y,z,w,h,l,col,lit=false){let o=new T.Mesh(cube,lit?new T.MeshBasicMaterial({color:col}):new T.MeshStandardMaterial({color:col}));o.position.set(x,y,z);o.scale.set(w,h,l);a.add(o);return o}
+box(world,0,-.5,0,29,1,29,0x182344);world.add(new T.GridHelper(28,28,0x4563af,0x2b4174)).position.y=.01
+for(let i of [-1,1]){
+for(let k of [0,1]){
+let x=k?0:i*14.5,z=k?i*14.5:0,col=colors[+(i<0)]
+box(world,x,.35,z,k?30:.8,.7,k?.8:30,0x283760)
+box(world,x,.73,z,k?29:.25,.06,k?.25:29,col,true)}
+for(let j=0;j<24;j++){let h=Math.random()*10,x=i*(21+Math.random()*22),z=Math.random()*80-40
+box(world,x,h/2-10,z,3,h,3,0x121938);box(world,x,h-10,z,3,.1,3,0x513bb0,true)}}
+for(let [x,z] of blocks){box(world,x,1,z,2.9,2,2.9,0x394676);box(world,x,2,z,2.8,.09,2.8,0x887fff,true);box(world,x,2.1,z,2.5,.15,2.5,0x242f55);for(let a of [-1,1])box(world,x,1.35,z+a*1.46,2,.14,.05,0xffbb55,true)}
+function fighter(role,col){
+ const o=new T.Group(),dark=0x151932,skin=0xffbb86,accent=[0x55faff,0xffd148,0xff8c36][role],legs=[]
+ function part(x,y,z,w,h,l,color,light=false){return box(o,x,y,z,w,h,l,color,light)}
+ for(let side of [-1,1]){
+ let leg=new T.Group();o.add(leg);legs.push(leg);leg.position.set(side*.29,.96,0)
+ box(leg,0,-.43,0,.45,.84,.49,dark)
+ box(leg,0,-.78,-.06,.5,.34,.68,col)
+ part(side*.69,1.62,0,.38,.52,.68,role===2?accent:col)
+ part(side*.69,1.33,-.25,.34,.42,.48,skin)
+ }
+ part(0,1.39,0,1.04,1,.72,col)
+ part(0,1.03,0,1.1,.2,.78,dark)
+ part(0,1.58,-.38,.34,.34,.06,accent,true).rotation.z=.785
+ part(0,2.36,0,1.24,1.03,1.07,skin)
+ part(0,2.82,0,1.34,.4,1.18,role===2?0x813526:dark)
+ part(0,2.36,.47,1.28,.93,.3,dark)
+ part(0,2.55,0,1.33,.19,1.17,col,true)
+ part(0,2.05,-.52,1.22,.4,.12,dark)
+ for(let side of [-1,1])part(side*.29,2.34,-.55,.15,.2,.07,dark)
+ if(role===1){part(0,3.15,.32,.55,.45,.49,dark);part(0,1.7,.55,.98,.22,1.3,accent)}
+ if(role===2)for(let side of [-1,1])part(side*.75,2.94,0,.26,.72,.35,0xffdc89).rotation.z=-side*.55
+ if(!role)part(0,2.36,-.56,1.21,.27,.1,0x204395)
+ let arm=new T.Group();o.add(arm);arm.position.set(.69,1.4,-.35)
+ function weapon(z,w,h,l,c){box(arm,0,0,z,w,h,l,c,true)}
+ if(!role){weapon(-.58,.42,.55,1.43,dark);weapon(-1.28,.29,.29,.25,col);weapon(-.58,.25,.6,.7,0x6094c8)}
+ else{
+ weapon(-.31,.2,.2,1,0x99492b)
+ if(role===1){weapon(-.6,1,.22,.19,accent);weapon(-1.78,.34,.16,2.25,0xc8ffff);weapon(-2.94,.19,.13,.25,0xffffff)}
+ else{weapon(-1.4,.44,.44,1.64,0x985129);weapon(-1.96,.71,.71,1.2,0xa95b2b);for(let z of [-1.51,-2.36])weapon(z,.77,.77,.17,0x455171)}
+ }
+ const ring=new T.Mesh(new T.RingGeometry(1.05,1.15,40),new T.MeshBasicMaterial({color:col}));ring.rotation.x=-Math.PI/2;ring.position.y=.04;o.add(ring)
+ o.animate=p=>{
+ const phase=Math.max(0,p.c/stats[role].delay)
+ legs.forEach((leg,i)=>leg.rotation.x=Math.sin(p.stride)*.6*(i?1:-1))
+ arm.rotation.y=role?(phase>0?(phase-.5)*2.7:-.35):0
+ arm.rotation.x=role?(phase>0?.15:.77):phase*.25
+ o.rotation.z=p.hit>0?.22:0
+ ring.material.color.set(p.hit>0?0xffffff:col)
+ }
+ return o
+}
+const roster=colors.map(col=>stats.map((_,j)=>{let o=fighter(j,col);world.add(o);o.visible=false;return o}))
+let profile={gems:0,owned:[0],role:0},earned=0,counted=0
+try{profile=JSON.parse(localStorage.raidHeroes)||profile}catch{}
+function save(){
+ try{localStorage.raidHeroes=JSON.stringify(profile)}catch{notice.textContent='이 브라우저에서는 저장할 수 없습니다'}
+ wallet.textContent='💎 '+profile.gems+'　·　'+stats[profile.role].name+' 장착 중'
+ balance.textContent='💎 '+profile.gems
+}
+function reward(){
+ if(!ready)return
+ let points=s.p[me].n
+ if(points<counted){earned=counted=0}
+ if(points>counted){
+ let amount=(points-counted)*10+(points===3?20:0)
+ profile.gems+=amount;earned+=amount;counted=points;save()
+ }
+}
+function fresh(){
+ earned=counted=0
+ return reset([profile.role,mode==='ai'?Math.floor(Math.random()*3):0])
+}
+const preview=new T.Scene(),portrait=new T.PerspectiveCamera(34,1,.1,30)
+preview.background=new T.Color(0x19254a);preview.add(sun.clone(),new T.HemisphereLight(0xffffff,0xaabbee,1.7))
+portrait.position.set(4,3,-6.6);portrait.lookAt(0,1.65,-.45)
+R.setSize(320,320)
+const portraits=stats.map((_,i)=>{
+ let o=fighter(i,colors[0]);preview.add(o);o.animate({c:0,hit:0,stride:0});R.render(preview,portrait)
+ let url=R.domElement.toDataURL();preview.remove(o);return url
+})
+size()
+function shopView(){
+ cards.innerHTML=''
+ stats.forEach((item,i)=>{
+ let card=document.createElement('article'),owned=profile.owned.includes(i)
+ card.innerHTML='<img src="'+portraits[i]+'"><h2>'+item.name+'</h2><p>'+['원거리 연사','빠른 근접 베기','강력한 근접 타격'][i]+'<br>피해 '+item.damage+' · '+item.delay+'초 간격</p>'
+ let btn=document.createElement('button')
+ btn.textContent=i===profile.role?'장착 중':owned?'장착':'💎 '+item.cost+' 구매'
+ btn.disabled=i===profile.role
+ btn.onclick=()=>{
+ if(!owned){
+ if(profile.gems<item.cost){notice.textContent='보석 '+(item.cost-profile.gems)+'개가 더 필요해요';return}
+ profile.gems-=item.cost;profile.owned.push(i)
+ }
+ profile.role=i;notice.textContent=item.name+' 장착 완료';save();shopView()
+ }
+ card.append(btn);cards.append(card)
+ })
+}
+openShop.onclick=()=>{menu.hidden=true;shop.hidden=false;notice.textContent='라운드 승리 +10 💎　매치 승리 추가 +20 💎';shopView()}
+closeShop.onclick=()=>{shop.hidden=true;menu.hidden=false}
+save()
+let pool=[],mode='',s=reset(),me=0,ready=false,key={},pad=0,prev=0,id='',vote=false
+const mask=i=>(i?['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter']:['KeyW','KeyS','KeyA','KeyD','Space']).reduce((n,k,j)=>n|(key[k]?1<<j:0),0)
+onkeydown=e=>{key[e.code]=true;if(mode)e.preventDefault();if(e.code==='Escape')back.click()}
+onkeyup=e=>key[e.code]=false;onblur=()=>{key={};pad=0}
+Array.from(touch.children).forEach((btn,i)=>{let k=[4,1,2,8,16][i];btn.onpointerdown=e=>{btn.setPointerCapture(e.pointerId);pad|=k};btn.onlostpointercapture=()=>pad&=~k})
+function begin(m){mode=m;s=fresh();menu.hidden=true;back.hidden=false;ready=m!=='net';touch.hidden=m==='local'||!navigator.maxTouchPoints}
+solo.onclick=()=>begin('ai')
+local.onclick=()=>begin('local')
+if(location.hostname.endsWith(".github.io")) net.hidden=true
+net.onclick=()=>{if(location.protocol==='file:'){location.href='http://localhost:8731/index.html?game=duel';return}begin('net');id=Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>n.toString(16).padStart(2,'0')).join('');poll()}
+onpagehide=()=>{if(id)fetch('/play?exit&id='+id,{method:'POST',keepalive:true}).catch(()=>{})}
+back.onclick=()=>location.reload()
+msg.onclick=()=>{if(s.w>=0){if(mode!=='net')s=fresh();else vote=true}}
+async function poll(){
+try{let a=await(await fetch('/play?id='+id+'&role='+profile.role+'&k='+(mask(0)|mask(1)|pad)+(vote?'&again':''),{method:'POST',signal:AbortSignal.timeout(2000)})).json()
+me=a.i;ready=a.ready&&me>=0;s=a.s;if(s.w<0)vote=false}catch{ready=false;me=-2}
+setTimeout(poll,25)}
+function view(i,w){let sign=i?-1:1;cam.aspect=w/innerHeight;cam.updateProjectionMatrix()
+if(!mode){cam.position.set(21*Math.sin(prev*.0002),16,22*Math.cos(prev*.0002));cam.lookAt(0,0,0)}
+else{let r=Math.max(36,34/cam.aspect+6);cam.position.set(0,r*.89,sign*r*.46);cam.lookAt(0,0,0)}
+R.setViewport(mode==='local'?i*(w+2):0,0,w,innerHeight);R.render(world,cam)}
+function frame(t){let d=Math.min(.08,(t-prev)/1000);prev=t
+if(mode==='ai')while(d>0){let dt=Math.min(d,.016);step(s,[mask(0)|mask(1)|pad,botInput(s,dt)],dt);d-=dt}
+if(mode==='local')while(d>0){step(s,[mask(0),mask(1)],Math.min(d,.016));d-=.016}
+s.p.forEach((p,i)=>{roster[i].forEach((model,j)=>model.visible=p.role===j);let o=roster[i][p.role];o.animate(p);o.position.set(p.x,0,p.z);o.rotation.y=-p.a})
+pool.forEach(o=>o.visible=false);s.b.forEach((b,j)=>{let o=pool[j]??=box(world,0,1,0,.36,.36,.66,0xffffff,true);o.visible=true;o.position.set(b.x,1,b.z);o.rotation.y=Math.atan2(b.u,b.v);o.material.color.set(colors[b.i])})
+R.autoClear=false;R.clear();if(mode==='local'){view(0,innerWidth/2-1);view(1,innerWidth/2-1)}else view(me===1?1:0,innerWidth)
+if(mode){
+reward();let [a,b]=s.p;hud.innerHTML='<b>1P '+'▰'.repeat(a.h)+'</b>　'+a.n+' : '+b.n+'　<strong>'+'▰'.repeat(b.h)+(mode==='ai'?' AI':' 2P')+'</strong>'
+msg.innerText=!ready?(me===-2?'서버 연결 중':me===-1?'두 명이 대전 중입니다':'상대 대기 중\nhttp://192.168.219.112:8731'):s.w>=0?(vote?'상대의 재대전 대기 중':(mode==='ai'?(s.w?'AI':'나'):(s.w+1)+'P')+' 승리!\n💎 +'+earned+' · 클릭해서 다시 대전'):s.wait>0?(a.n+b.n?'💎 +'+earned:'READY'):''
+help.innerText=mode==='local'?'1P　WASD + 스페이스　　　　2P　방향키 + 엔터':touch.hidden&&me>=0?stats[s.p[me].role].name+'　WASD + 스페이스　💎 '+profile.gems:''}
+requestAnimationFrame(frame)}requestAnimationFrame(frame)
+</script>
+
+
+
+

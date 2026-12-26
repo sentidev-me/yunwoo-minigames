@@ -1,0 +1,25 @@
+﻿<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>윤우의 게임방</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 12% 0%,#20214c,transparent 60%),#090b18;color:#f6f6ff;font-family:Arial,"Malgun Gothic",sans-serif;min-height:100vh}
+main{max-width:1060px;margin:auto;padding:6vh 5vw}header{display:flex;align-items:center;gap:12px;color:#9cf8ed;letter-spacing:3px;font:bold 14px Arial}svg{width:40px}
+h1{margin:6vh 0 30px;font-size:clamp(32px,5vw,56px);letter-spacing:-.07em}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:24px}
+a{display:block;text-decoration:none;color:inherit;background:#171b33;border:1px solid #343954;border-radius:23px;overflow:hidden;transition:.2s;--accent:#66f5df}
+a:nth-child(even){--accent:#ff93bd}a:hover,a:focus-visible{transform:translateY(-5px);border-color:var(--accent);box-shadow:0 16px 32px #05071499}
+img{width:100%;aspect-ratio:5/3;object-fit:cover;display:block}article{padding:24px}small{font-weight:bold;color:var(--accent)}h2{font-size:26px;letter-spacing:-1px;margin:12px 0}p{color:#bdc4df;line-height:1.65;font-size:15px;min-height:3.3em;word-break:keep-all;margin:0 0 16px}span{display:flex;justify-content:space-between;background:var(--accent);color:#0c1126;font-weight:bold;padding:14px 18px;border-radius:12px}
+</style>
+<main><header><svg viewBox="0 0 48 32" fill="none" stroke="currentColor" stroke-width="3"><path d="M14 3H34Q42 3 45 24Q45 34 34 24H14Q3 34 3 24Q6 3 14 3Z"/><path d="M10 14h10m-5-5v10M31 16h3m2-5h3"/></svg>YUNWOO ARCADE</header>
+<h1>윤우의 게임방</h1><section id="list"></section></main>
+<script src="games.js"></script><script>
+for(const g of games){
+ const card=document.createElement('a')
+ card.href=g.url
+ card.innerHTML='<img alt=""><article><small></small><h2></h2><p></p><span>게임 시작 <b>▶</b></span></article>'
+ card.querySelector('img').src=g.image
+ card.querySelector('small').textContent=g.genre+'　·　'+g.players
+ card.querySelector('h2').textContent=g.title
+ card.querySelector('p').textContent=g.description
+ list.append(card)
+}
+</script></html>
