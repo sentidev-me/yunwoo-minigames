@@ -15,6 +15,27 @@ button{font:inherit;color:white;background:#303657;border:0;border-radius:14px;p
 button{cursor:pointer;font-weight:bold;min-width:26%}
 #toggle{width:100%;margin:20px 0 4px;background:#66f5df;color:#101328}
 p{line-height:1.6;color:#c6cce6;word-break:keep-all}
+video:not([hidden]) {
+  position:fixed;inset:0;width:100%;height:100%;max-height:none;
+  object-fit:cover;border-radius:0;
+}
+body:has(video:not([hidden])) {padding:0;max-width:none}
+body:has(video:not([hidden])) > a,
+main:has(video:not([hidden])) > :is(h1,#date,#toggle,p:not([id]),#minus,#plus,#ten) {display:none}
+main:has(video:not([hidden])) {
+  display:flex;flex-direction:column;align-items:center;
+  min-height:100vh;min-height:100dvh;box-sizing:border-box;
+  padding:12px 16px max(16px,env(safe-area-inset-bottom));
+}
+video:not([hidden]) ~ * {position:relative;text-shadow:0 1px 5px #000;color:white}
+video:not([hidden]) ~ output {order:-2;color:#66f5df;margin:0;font-size:min(13vh,96px)}
+video:not([hidden]) ~ #target {order:-1;font-weight:bold}
+video:not([hidden]) ~ #bar {max-width:280px;height:10px;margin:8px 0}
+video:not([hidden]) ~ #status {margin:0;color:white}
+video:not([hidden]) ~ #cameraStatus {margin:auto 0 8px}
+video:not([hidden]) ~ #camera {order:2;margin-top:8px;background:#101328db}
+video:not([hidden]) ~ #vision {margin-top:auto;background:#66f5df;color:#101328;text-shadow:none}
+video:not([hidden]) ~ #cameraStatus:not(:empty) ~ #vision {margin-top:0}
 </style>
 <a href="games.html">← 게임 목록</a>
 <main>
