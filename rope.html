@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>줄넘기 카운터</title>
+<style>
+body{margin:auto;padding:24px;max-width:420px;background:#101328;color:white;font:16px Arial,"Malgun Gothic",sans-serif}
+a{color:#99fbe4}main{text-align:center}h1{margin:36px 0 8px}
+video{display:block;width:100%;max-height:40vh;object-fit:contain;transform:scaleX(-1);background:#050714;border-radius:16px}
+video[hidden]{display:none}
+#cameraStatus:empty{display:none}
+output{display:block;font:bold 96px Arial;color:#66f5df;margin-top:24px}
+progress{width:100%;height:18px;accent-color:#66f5df}
+button{font:inherit;color:white;background:#303657;border:0;border-radius:14px;padding:15px;margin:6px}
+button{cursor:pointer;font-weight:bold;min-width:26%}
+#toggle{width:100%;margin:20px 0 4px;background:#66f5df;color:#101328}
+p{line-height:1.6;color:#c6cce6;word-break:keep-all}
+</style>
+<a href="games.html">← 게임 목록</a>
+<main>
+<h1>줄넘기 카운터</h1>
+<div id="date"></div>
+<video id="preview" autoplay muted playsinline hidden></video>
+<button id="camera">카메라 켜기</button>
+<p id="cameraStatus" role="status"></p>
+<output id="count">0</output>
+<div id="target"></div>
+<progress id="bar"></progress>
+<p id="status" role="status"></p>
+<button id="vision">카메라로 측정 시작</button>
+<button id="toggle">휴대폰 센서로 측정 시작</button>
+<button id="minus">−1</button><button id="plus">+1</button><button id="ten">+10</button>
+<p>카메라 측정은 휴대폰을 고정하고 전신이 보이게 서서 시작하세요. 센서 측정은 휴대폰을 몸에 밀착되는 지퍼 주머니에 넣고 뛰세요.</p>
+<p>하루 기본 목표 1,000회</p>
+<p>전날 0회면 오늘은 총 1,100회를 뛰어요. 기록은 이 브라우저에 저장됩니다.</p>
+</main>
+<script>
+const key = 'yunwoo.rope.v1'
+const el = id => document.getElementById(id)
+function day(offset = 0) {
+  const now = new Date()
+  now.setDate(now.getDate() + offset)
+  return [now.getFullYear(), now.getMonth()+1, now.getDate()].join('-')
+}
+let data = JSON.parse(localStorage.getItem(key)) || {start:day(), counts:{}}
+let running = false
+const dailyGoal = 1000
+function render(delta = 0) {
+  const today = day()
+  const count = Math.max(0, (data.counts[today] || 0) + delta)
+  const bonus = today !== data.start && !data.counts[day(-1)] ? 100 : 0
+  const target = dailyGoal + bonus
+  data.counts[today] = count
+  localStorage.setItem(key, JSON.stringify(data))
+  el('date').textContent = today
+  el('count').textContent = count
+  el('target').textContent = '오늘 목표 ' + target.toLocaleString('ko-KR') + '회' + (bonus ? ' · 보충 100회 포함' : '')
+  el('bar').max = target
+  el('bar').value = count
+  el('status').textContent = count >= target ? '오늘 목표 달성!' : (target-count) + '회 남았어요'
+}
+for(const [id, delta] of Object.entries({minus:-1, plus:1, ten:10})) {
+  el(id).onclick = () => render(delta)
+}
+let armed, lastJump, timeout
+function motion(event) {
+  const a = event.accelerationIncludingGravity
+  if(!a || a.x == null || a.y == null || a.z == null) return
+  clearTimeout(timeout)
+  const force = Math.hypot(a.x,a.y,a.z)
+  const now = performance.now()
+  if(force < 7) armed = now
+  if(force > 13 && now-armed < 450 && now-lastJump >= 240) {
+    armed = -Infinity
+    lastJump = now
+    render(1)
+  }
+}
+function stop() {
+  running = false
+  clearTimeout(timeout)
+  removeEventListener('devicemotion', motion)
+  el('toggle').textContent = '휴대폰 센서로 측정 시작'
+}
+el('toggle').onclick = async () => {
+  if(running) return stop()
+  stopVision()
+  try {
+    const sensor = window.DeviceMotionEvent
+    if(!sensor || !isSecureContext) throw Error()
+    if(sensor.requestPermission && await sensor.requestPermission() !== 'granted') throw Error()
+    running = true
+    armed = lastJump = -Infinity
+    el('toggle').textContent = '측정 중 · 멈추기'
+    addEventListener('devicemotion', motion)
+    timeout = setTimeout(() => {
+      stop()
+      el('status').textContent = '센서 신호가 없어요. 버튼으로 기록해 주세요.'
+    }, 4000)
+  } catch {
+    el('status').textContent = '자동 측정은 HTTPS와 동작 센서 권한이 필요해요. 버튼으로 기록해 주세요.'
+  }
+}
+const preview = el('preview')
+const camera = el('camera')
+let cameraRequest = 0
+function closeCamera() {
+  stopVision()
+  cameraRequest++
+  preview.srcObject?.getTracks().forEach(track => track.stop())
+  preview.srcObject = null
+  preview.hidden = true
+  camera.textContent = '카메라 켜기'
+  camera.disabled = false
+}
+camera.onclick = async () => {
+  if(preview.srcObject) return closeCamera()
+  await openCamera()
+}
+async function openCamera() {
+  const request = ++cameraRequest
+  camera.disabled = true
+  el('cameraStatus').textContent = ''
+  try {
+    if(!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      closeCamera()
+      el('cameraStatus').innerHTML = '카메라는 <a href="https://sentidev-me.github.io/yunwoo-minigames/rope.html">HTTPS 줄넘기 화면</a>에서 열어 주세요.'
+      return
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: {facingMode: 'user'}, audio: false
+    })
+    if(request !== cameraRequest || document.hidden) {
+      stream.getTracks().forEach(track => track.stop())
+      return
+    }
+    preview.srcObject = stream
+    preview.hidden = false
+    stream.getVideoTracks()[0].onended = closeCamera
+    await preview.play()
+    if(request === cameraRequest) camera.textContent = '카메라 끄기'
+  } catch(error) {
+    if(request !== cameraRequest) return
+    closeCamera()
+    const messages = {
+      NotAllowedError: '주소창의 사이트 설정에서 카메라를 허용한 뒤 다시 눌러 주세요.',
+      NotFoundError: '사용할 수 있는 카메라가 없어요. 기기의 카메라 연결을 확인해 주세요.',
+      NotReadableError: '다른 앱에서 카메라를 사용 중일 수 있어요. 해당 앱을 닫고 다시 시도하세요.'
+    }
+    el('cameraStatus').textContent = messages[error.name] || '카메라를 열 수 없어요. 브라우저에서 다시 시도하세요.'
+  } finally {
+    if(request === cameraRequest) camera.disabled = false
+  }
+}
+const vision = el('vision')
+const modelUrl = 'https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/'
+let session = 0
+let measuring = false
+let model
+let baseline, lifted, lastLanding
+function stopVision() {
+  session++
+  measuring = false
+  vision.textContent = '카메라로 측정 시작'
+  el('cameraStatus').textContent = ''
+}
+function trackJump(points, now) {
+  const joints = [11, 12, 23, 24].map(i => points?.[i])
+  if(joints.some(p => !p || p.visibility < 0.6)) {
+    baseline = lifted = undefined
+    el('cameraStatus').textContent = '전신이 화면에 들어오도록 서 주세요.'
+    return
+  }
+  const shoulder = (joints[0].y + joints[1].y) / 2
+  const hip = (joints[2].y + joints[3].y) / 2
+  const height = hip - shoulder
+  if(height < 0.05) return
+  el('cameraStatus').textContent = '카메라로 측정 중'
+  baseline ??= {shoulder, hip}
+  const rise = Math.min(baseline.shoulder - shoulder, baseline.hip - hip)
+  if(!lifted && rise > height * 0.09) lifted = now
+  if(lifted && (rise < height * 0.035 || now - lifted > 500)) {
+    if(now - lifted <= 500 && now - lastLanding >= 230) {
+      render(1)
+      lastLanding = now
+    }
+    lifted = undefined
+  }
+  if(!lifted) {
+    baseline.shoulder += (shoulder - baseline.shoulder) * 0.12
+    baseline.hip += (hip - baseline.hip) * 0.12
+  }
+}
+async function loadModel() {
+  if(!window.Pose) {
+    const script = document.createElement('script')
+    script.src = modelUrl + 'pose.js'
+    await new Promise((resolve, reject) => {
+      script.onload = resolve
+      script.onerror = reject
+      document.head.append(script)
+    })
+  }
+  const pose = new Pose({locateFile: file => modelUrl + file})
+  pose.setOptions({modelComplexity: 0, smoothLandmarks: false})
+  return pose
+}
+vision.onclick = async () => {
+  if(measuring) return stopVision()
+  stop()
+  const current = ++session
+  measuring = true
+  vision.textContent = '카메라 측정 멈추기'
+  if(camera.disabled) {
+    stopVision()
+    return
+  }
+  if(!preview.srcObject) await openCamera()
+  if(current !== session || !preview.srcObject) return
+  el('cameraStatus').textContent = '동작 인식 준비 중…'
+  baseline = lifted = undefined
+  lastLanding = -Infinity
+  try {
+    model ??= loadModel()
+    const pose = await model
+    let previous = -1
+    while(current === session) {
+      await new Promise(requestAnimationFrame)
+      if(current !== session || preview.readyState < 2 || preview.currentTime === previous) continue
+      previous = preview.currentTime
+      pose.onResults(result => {
+        if(current === session) trackJump(result.poseLandmarks, performance.now())
+      })
+      await pose.send({image: preview})
+    }
+  } catch {
+    model = undefined
+    if(current !== session) return
+    stopVision()
+    el('cameraStatus').textContent = '동작 인식을 시작하지 못했어요. 인터넷 연결을 확인하고 다시 시도하세요.'
+  }
+}
+addEventListener('pagehide', closeCamera)
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden) {
+    stop()
+    closeCamera()
+  }
+  else render()
+})
+setInterval(() => {
+  if(el('date').textContent !== day()) render()
+}, 1000)
+render()
+</script>
+</html>
