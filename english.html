@@ -1,0 +1,138 @@
+﻿<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>윤우의 영어 퀴즈</title>
+<style>
+body{background:#090b18;color:white;font:16px Arial,sans-serif;margin:auto;padding:24px;max-width:480px}
+a{color:#66f5df}h1{font-size:26px}
+button{font:bold 17px Arial;color:white;background:#272e50;border:2px solid transparent;border-radius:15px;padding:16px;cursor:pointer;touch-action:manipulation}
+button:enabled:hover,button:focus-visible{border-color:#66f5df}
+button:disabled{opacity:1}
+nav,#choices{display:grid;gap:10px}nav{grid-template-columns:1fr 1fr}
+.selected,#next,.correct{background:#66f5df;color:#090b18}
+.wrong{background:#ff93bd;color:#090b18}
+section{text-align:center;background:#171b33;border-radius:22px;padding:20px;margin:18px 0}
+#word{font-size:clamp(25px,7vw,38px);margin:20px 0}
+#listen{padding:10px 18px;font-size:15px}
+#next{width:100%}
+#feedback{min-height:2em;line-height:1.5}
+progress{width:100%;accent-color:#66f5df}
+</style>
+<a href="games.html">← 게임 목록</a>
+<h1>윤우의 영어 퀴즈</h1>
+<nav><button id="words">단어</button><button id="phrases">생활 영어</button></nav>
+<section>
+<div id="score"></div>
+<progress id="bar" aria-label="푼 문제"></progress>
+<h2 id="word" lang="en"></h2>
+<button id="listen">🔊 발음 듣기</button>
+</section>
+<div id="choices"></div>
+<p id="feedback" role="status"></p>
+<button id="next" hidden></button>
+<script>
+const lessons = {
+ words: [
+  ['apple','사과'],['bread','빵'],['water','물'],['milk','우유'],
+  ['rabbit','토끼'],['turtle','거북이'],['bird','새'],['fish','물고기'],
+  ['school','학교'],['pencil','연필'],['book','책'],['desk','책상'],
+  ['sun','태양'],['moon','달'],['cloud','구름'],['rain','비']
+ ],
+ phrases: [
+  ['Good morning!','좋은 아침이야!'],['See you tomorrow.','내일 보자.'],
+  ['How are you?','잘 지내?'],['Nice to meet you.','만나서 반가워.'],
+  ['Thank you.','고마워.'],['I am sorry.','미안해.'],
+  ['I am hungry.','배가 고파.'],['I am thirsty.','목이 말라.'],
+  ['Let’s play!','같이 놀자!'],['Can you help me?','나를 도와줄래?'],
+  ['What time is it?','지금 몇 시야?'],['Where is my bag?','내 가방은 어디에 있어?']
+ ]
+}
+const el = id => document.getElementById(id)
+function shuffle(items) {
+ const copy = [...items]
+ for(let i=copy.length-1;i>0;i--) {
+  const j=Math.floor(Math.random()*(i+1))
+  ;[copy[i],copy[j]]=[copy[j],copy[i]]
+ }
+ return copy
+}
+let mode, round, missed, index, correct
+function start(topic, review) {
+ window.speechSynthesis?.cancel()
+ mode=topic
+ round=shuffle(review || lessons[mode]).slice(0,10)
+ missed=[]
+ index=correct=0
+ for(const name of Object.keys(lessons)) {
+  el(name).classList.toggle('selected',name===mode)
+  el(name).setAttribute('aria-pressed',name===mode)
+ }
+ el('bar').max=round.length
+ show()
+}
+function updateScore() {
+ el('bar').value=index
+ el('score').textContent=round.length+'문제 중 '+index+'문제 완료 · 정답 '+correct+'개'
+}
+function show() {
+ updateScore()
+ el('choices').replaceChildren()
+ el('next').hidden=true
+ el('feedback').textContent=''
+ el('listen').hidden=index===round.length
+ if(index===round.length) {
+  el('word').lang='ko'
+  el('word').textContent=missed.length?'학습 완료!':'모두 맞혔어요!'
+  el('next').textContent=missed.length?'틀린 '+missed.length+'문제 다시 풀기':'새 문제 풀기'
+  el('next').hidden=false
+  return
+ }
+ const question=round[index]
+ el('word').lang='en'
+ el('word').textContent=question[0]
+ const options=shuffle(lessons[mode].filter(item=>item!==question)).slice(0,3)
+ for(const item of shuffle([...options,question])) {
+  const button=document.createElement('button')
+  button.textContent=item[1]
+  button.onclick=()=>{
+   for(const choice of el('choices').children) {
+    choice.disabled=true
+    if(choice.textContent===question[1]) choice.classList.add('correct')
+   }
+   if(item===question) correct++
+   else {
+    missed.push(question)
+    button.classList.add('wrong')
+   }
+   el('feedback').textContent=item===question?'정답이에요!':'정답은 “'+question[1]+'”예요.'
+   index++
+   updateScore()
+   el('next').textContent=index===round.length?'결과 보기':'다음 문제'
+   el('next').hidden=false
+  }
+  el('choices').append(button)
+ }
+}
+el('next').onclick=()=>{
+ if(el('listen').hidden) start(mode,missed.length?missed:null)
+ else show()
+}
+el('listen').onclick=()=>{
+ if(!window.speechSynthesis) {
+  el('feedback').textContent='이 브라우저에서는 발음 듣기를 지원하지 않아요.'
+  return
+ }
+ const speech=new SpeechSynthesisUtterance(el('word').textContent)
+ speech.lang='en-US'
+ speech.rate=.85
+ speech.onerror=event=>{
+  if(!['canceled','interrupted'].includes(event.error)) el('feedback').textContent='기기의 영어 음성 설정을 확인해 주세요.'
+ }
+ speechSynthesis.cancel()
+ speechSynthesis.speak(speech)
+}
+for(const topic of Object.keys(lessons)) el(topic).onclick=()=>start(topic)
+start('words')
+</script>
+</html>
