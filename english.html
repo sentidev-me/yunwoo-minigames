@@ -4,30 +4,36 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>윤우의 영어 학습</title>
 <style>
-body{background:#090b18;color:white;font:16px Arial,sans-serif;margin:auto;padding:24px;max-width:480px}
-a{color:#66f5df}h1{font-size:26px}
-button{font:bold 17px Arial;color:white;background:#272e50;border:2px solid transparent;border-radius:15px;padding:16px;cursor:pointer;touch-action:manipulation}
-button:enabled:hover,button:focus-visible{border-color:#66f5df}
+body{background:#f7faf5;color:#193c28;font:16px Arial,sans-serif;margin:auto;padding:24px;max-width:480px}
+a{color:#28633e}h1{font-size:26px}
+button{font:bold 17px Arial;color:#193c28;background:#e5f2dc;border:2px solid transparent;border-radius:12px;padding:16px;cursor:pointer;touch-action:manipulation}
+button:enabled:hover,button:focus-visible{border-color:#28633e}
 button:disabled{opacity:1}
 nav,#choices{display:grid;gap:10px}nav{grid-template-columns:repeat(2,1fr)}
-.selected,#next,.correct{background:#66f5df;color:#090b18}
-.wrong{background:#ff93bd;color:#090b18}
-section{text-align:center;background:#171b33;border-radius:22px;padding:20px;margin:18px 0}
+.selected,#next,.correct{background:#28633e;color:#f7faf5}
+.wrong{background:#f0eee4;color:#f7faf5}
+section{text-align:center;background:#ffffff;border:1px solid #d6e5d3;border-radius:14px;padding:20px;margin:18px 0}
 #word{font-size:clamp(25px,7vw,38px);margin:20px 0}
 #listen{padding:10px 18px;font-size:15px}
 #next{width:100%}
 #feedback{min-height:2em;line-height:1.5}
-progress{width:100%;accent-color:#66f5df}
-nav button{padding:13px 3px;font-size:15px}
+progress{width:100%;accent-color:#28633e}
+nav button{padding:16px 3px;font-size:16px}
+nav button:disabled,#tools button:disabled{background:#edf1eb;color:#536350;cursor:default}
+#dictionary{background:transparent;color:#28633e;padding:6px 0;font-size:14px;text-decoration:underline}
+details{margin:12px 0;color:#36583c;font-size:14px}
+summary{cursor:pointer}
+input{border:1px solid #b3d3ac}
+.wrong{color:#63451d}
 #choices button{line-height:1.4}
-#scene{color:#66f5df;margin-bottom:10px}
+#scene{color:#28633e;margin-bottom:10px}
 #reply{margin:0 auto 15px;display:block}
 #reply[hidden]{display:none}
 </style>
 <a href="games.html">← 게임 목록</a>
 <h1>윤우의 영어 학습</h1>
 <style>
-#level{color:#66f5df;font-weight:bold}
+#level{color:#28633e;font-weight:bold}
 #tools{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
 #tools button,#list button{font-size:14px;padding:10px}
 #list{display:grid;gap:8px}
@@ -37,7 +43,11 @@ input{width:100%;box-sizing:border-box;padding:14px;font-size:17px;border-radius
 #meaning{line-height:1.6}
 </style>
 <p id="level"></p>
-<nav><button id="dictionary">영어사전</button><button id="study">영어공부</button><button id="quiz">퀴즈 20문제</button><button id="talk">대화하기</button></nav>
+<nav>
+<button id="talk">대화하기</button><button id="study">공부</button>
+<button id="adult">성인 영어</button><button id="quiz">퀴즈 20문제</button>
+</nav>
+<button id="dictionary">영어사전</button>
 <details><summary>100단계마다 열리는 기능</summary><div id="tools"></div></details>
 <input id="search" placeholder="영어 또는 한국어 검색" aria-label="사전 검색" hidden>
 <div id="list"></div>
@@ -120,7 +130,21 @@ const patterns = [
  ['Why don’t we meet at the @ #?','# $에서 만나는 건 어때?']
 ]
 const words=[...lessons.words,...places,...times]
-const dictionary=[...words,...lessons.phrases,...lessons.talk.map(([,b,c])=>[b,c])]
+const adult=[
+ ['What can I get you?', 'I’d like a latte, please.', '라테 한 잔 주세요.', '카페 주문'],
+ ['Would you like it hot or iced?', 'Iced, please.', '아이스로 주세요.', '카페 주문'],
+ ['Is that for here or to go?', 'To go, please.', '포장해 주세요.', '카페 주문'],
+ ['How would you like to pay?', 'I’ll pay by card.', '카드로 결제할게요.', '카페 주문'],
+ ['Do you have a reservation?', 'Yes, under the name Kim.', '네, 김이라는 이름으로 예약했어요.', '호텔 체크인'],
+ ['May I see your passport?', 'Of course. Here you are.', '물론이죠. 여기 있어요.', '호텔 체크인'],
+ ['How long will you be staying?', 'For two nights.', '이틀 밤 묵을 예정이에요.', '호텔 체크인'],
+ ['Would you like breakfast included?', 'Yes, what time is breakfast?', '네, 아침 식사는 몇 시인가요?', '호텔 체크인'],
+ ['Can we meet tomorrow morning?', 'I’m busy then. How about the afternoon?', '그때는 바빠요. 오후는 어때요?', '업무 일정'],
+ ['Does three o’clock work for you?', 'Yes, three works for me.', '네, 세 시 괜찮아요.', '업무 일정'],
+ ['Should we meet online?', 'Yes, I’ll send you the link.', '네, 링크를 보내드릴게요.', '업무 일정'],
+ ['Could you share the agenda first?', 'Sure, I’ll email it today.', '네, 오늘 이메일로 보낼게요.', '업무 일정']
+]
+const dictionary=[...words,...lessons.phrases,...[...lessons.talk,...adult].map(([,b,c])=>[b,c])]
 const key='yunwoo.english.v1'
 const state=JSON.parse(localStorage.getItem(key)) || {passed:0,studied:0,favorites:[],errors:[],perfect:0}
 const save=()=>localStorage.setItem(key,JSON.stringify(state))
@@ -145,7 +169,7 @@ const features=['즐겨찾기','오답 노트','느린 듣기','뜻 가리기','
 function refresh() {
  el('level').textContent=state.passed===1000?'🏆 1,000단계 완주!':level()+' / 1,000단계 · 공부 '+state.studied+'/20'
  el('quiz').disabled=state.studied<20 && state.passed<1000
- el('quiz').textContent=state.passed===1000?'최종 단계 복습':el('quiz').disabled?'🔒 퀴즈 20문제':'퀴즈 20문제'
+ el('quiz').textContent=state.passed===1000?'최종 단계 복습':el('quiz').disabled?'🔒 퀴즈':'퀴즈 20문제'
  el('tools').replaceChildren()
  features.forEach((label,i)=>{
   const b=button((i+1)*100+' · '+label,()=>openFeature(i))
@@ -250,7 +274,7 @@ function question() {
  el('bar').value=index
  el('score').textContent=(index+1)+' / '+round.length+' · 정답 '+score
  const item=round[index]
- const talk=mode==='talk'
+ const talk=mode==='talk' || mode==='adult'
  const reverse=mode==='reverse'
  const prompt=reverse?1:0
  const answer=1-prompt
@@ -261,7 +285,7 @@ function question() {
  el('listen').hidden=reverse
  el('listen').onclick=()=>speak(item[0])
  if(mode==='listening') speak(item[0])
- const pool=talk?lessons.talk:round
+ const pool=round
  const alternatives=shuffle(pool.filter(pair=>pair[answer]!==item[answer] && (talk || words.includes(pair)===words.includes(item))))
  for(const pair of shuffle([item,...alternatives.slice(0,3)])) {
   const b=button(pair[answer],()=>{
@@ -360,6 +384,7 @@ function openFeature(i) {
 el('dictionary').onclick=()=>browse(dictionary,true)
 el('study').onclick=study
 el('quiz').onclick=quiz
+el('adult').onclick=()=>start('adult',adult)
 el('talk').onclick=()=>start('talk',lessons.talk)
 el('listen').onclick=()=>speak(el('word').textContent)
 study()
