@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>별빛 피아노</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:480px;height:100vh;height:100dvh;display:flex;flex-direction:column;background:#101426;color:#fff;font:16px Arial,sans-serif;padding:12px}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+a{color:#b5dfff;text-decoration:none}
+button{border:0;border-radius:12px;padding:12px;color:#101426;background:#9cf8ed;font:bold 16px Arial;cursor:pointer}
+#board{position:relative;flex:1;min-height:0;margin:12px 0;overflow:hidden;border-radius:18px;background:#1a2340}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+#panel{position:absolute;inset:0;background:#11162aee;display:grid;place-content:center;text-align:center;gap:12px;padding:16px}
+#panel[hidden]{display:none}
+h1{font-size:30px;margin:0;color:#c7c4ff}
+p{line-height:1.6;margin:0}
+#score{font:bold 22px Arial;color:#9cf8ed}
+#pause:disabled{opacity:.45}
+</style>
+<header><a href="games.html?v=4">← 게임방</a><strong id="score">0점</strong><button id="pause" disabled>일시정지</button></header>
+<div id="board">
+<canvas id="keys" aria-label="피아노 건반 네 줄"></canvas>
+<div id="panel">
+<h1 id="title">별빛 피아노</h1>
+<p id="info">빛나는 선에 닿는 건반을 누르세요.<br>PC는 D · F · J · K로 연주해요.</p>
+<button id="slow">천천히 · 80 BPM</button>
+<button id="fast">빠르게 · 120 BPM</button>
+<button id="resume" hidden>계속 연주</button>
+</div>
+</div>
+<footer><span id="combo">0 콤보</span><span id="progress">0 / 64</span><span id="life">♥ ♥ ♥</span></footer>
+<script>
+const el=id=>document.getElementById(id)
+const canvas=el('keys'), ctx=canvas.getContext('2d')
+const colors=['#96e4ff','#b9a7ff','#ffb2d6','#89f4ce']
+const labels=['D','F','J','K']
+let audio, playing=false, notes=[], beat, start, elapsed, score, combo, lives, hits, frame
+let flashes=[0,0,0,0]
+function playTone(midi){
+ const t=audio.currentTime
+ const gain=audio.createGain()
+ gain.gain.setValueAtTime(0,t)
+ gain.gain.linearRampToValueAtTime(.19,t+.008)
+ gain.gain.exponentialRampToValueAtTime(.0001,t+.85)
+ gain.connect(audio.destination)
+ for(const [harmonic,volume] of [[1,1],[2,.32],[3,.12],[4,.05]]){
+  const wave=audio.createOscillator(), mix=audio.createGain()
+  wave.frequency.value=440*2**((midi-69)/12)*harmonic
+  mix.gain.value=volume
+  wave.connect(mix).connect(gain)
+  wave.start(t)
+  wave.stop(t+.86)
+ }
+}
+function update(){
+ el('score').textContent=score+'점'
+ el('combo').textContent=combo+' 콤보'
+ el('life').textContent='♥ '.repeat(lives)+'♡ '.repeat(3-lives)
+ el('progress').textContent=hits+' / 64'
+}
+function begin(bpm){
+ audio??=new AudioContext()
+ audio.resume()
+ beat=60000/bpm
+ score=combo=hits=elapsed=0
+ lives=3
+ flashes.fill(0)
+ const scale=[60,62,64,67,69,72,74,76,79]
+ const tune=[0,2,4,3,1,3,5,4,2,1,3,6,5,3,2,0]
+ notes=Array.from({length:64},(_,i)=>{
+  const pitch=tune[i%16]+[0,1,2,0][Math.floor(i/16)]
+  return {time:1600+i*beat,midi:scale[pitch],lane:(pitch+Math.floor(i/8))%4,done:false}
+ })
+ update()
+ resume()
+}
+function resume(){
+ audio.resume()
+ start=performance.now()-elapsed
+ playing=true
+ el('pause').disabled=false
+ el('panel').hidden=true
+ draw()
+}
+function panel(title,info,paused){
+ playing=false
+ cancelAnimationFrame(frame)
+ el('pause').disabled=true
+ el('title').textContent=title
+ el('info').textContent=info
+ el('panel').hidden=false
+ el('resume').hidden=!paused
+ el('slow').hidden=el('fast').hidden=paused
+}
+function pause(){
+ if(!playing)return
+ elapsed=performance.now()-start
+ panel('잠시 쉬어 가요',score+'점',true)
+}
+function finish(){
+ panel(lives?'연주 완료!':'연주 종료',score+'점 · '+hits+'개 성공',false)
+}
+function miss(){
+ combo=0
+ lives--
+ update()
+ if(!lives)finish()
+}
+function press(lane){
+ if(!playing)return
+ const now=performance.now()-start
+ const note=notes.find(n=>!n.done && n.lane===lane && Math.abs(n.time-now)<=Math.min(250,beat*.42))
+ flashes[lane]=now+130
+ if(!note){miss();return}
+ note.done=true
+ hits++
+ combo++
+ score+=(Math.abs(note.time-now)<100?100:60)+combo*2
+ playTone(note.midi)
+ update()
+ if(notes.every(n=>n.done))finish()
+}
+function draw(){
+ const now=performance.now()-start
+ const w=canvas.clientWidth,h=canvas.clientHeight,unit=w/4,line=h*.81
+ const ratio=Math.min(2,devicePixelRatio)
+ if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){
+  canvas.width=Math.round(w*ratio)
+  canvas.height=Math.round(h*ratio)
+ }
+ ctx.setTransform(ratio,0,0,ratio,0,0)
+ ctx.clearRect(0,0,w,h)
+ for(let i=0;i<4;i++){
+  ctx.fillStyle=flashes[i]>now?colors[i]+'55':'#ffffff08'
+  ctx.fillRect(i*unit+1,0,unit-2,h)
+  ctx.fillStyle=colors[i]
+  ctx.font='bold 20px Arial'
+  ctx.textAlign='center'
+  ctx.fillText(labels[i],(i+.5)*unit,h*.94)
+ }
+ ctx.fillStyle='#fff'
+ ctx.fillRect(0,line-2,w,4)
+ for(const n of notes){
+  if(n.done)continue
+  if(now-n.time>Math.min(250,beat*.42)){
+   n.done=true
+   miss()
+   if(!playing)return
+   continue
+  }
+  const y=line+(now-n.time)*line/1500
+  if(y< -60)break
+  ctx.fillStyle=colors[n.lane]
+  ctx.beginPath()
+  ctx.roundRect(n.lane*unit+5,y-27,unit-10,54,12)
+  ctx.fill()
+ }
+ if(notes.every(n=>n.done)){finish();return}
+ frame=requestAnimationFrame(draw)
+}
+canvas.onpointerdown=e=>{
+ e.preventDefault()
+ press(Math.min(3,Math.floor(e.offsetX*4/canvas.clientWidth)))
+}
+addEventListener('keydown',e=>{
+ const lane=labels.indexOf(e.key.toUpperCase())
+ if(lane>=0&&!e.repeat)press(lane)
+})
+el('slow').onclick=()=>begin(80)
+el('fast').onclick=()=>begin(120)
+el('pause').onclick=pause
+el('resume').onclick=resume
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
+</script>
+</html>
