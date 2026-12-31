@@ -30,6 +30,8 @@
       nav button {width:44px}
       #wallet,#distance,#modelTag,#task,#instruments {background:var(--panel);padding:9px;border-radius:12px}
       #wallet i,#logo b,#gear {color:var(--accent)}
+      #room {display:none;color:white;background:var(--panel);padding:12px;border-radius:12px;text-decoration:none}
+      body[data-screen=home] #room {display:block}
       #logo {font-weight:900;font-style:italic}
       #distance,#pause,#hud,body:not(.inLobby) #lobby {display:none}
       body[data-screen=play] :is(#pause,#distance,#hud) {display:block}
@@ -270,6 +272,7 @@
           /></svg
         >ALPINE PASS
       </div>
+      <a id="room" href="games.html?v=6">← 게임방</a>
       <button id="back" hidden>‹　홈으로</button>
       <div id="logo"><i></i><i></i><i></i>APEX <b>DRIVE</b></div>
       <div id="distance">
