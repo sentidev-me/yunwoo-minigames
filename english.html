@@ -33,6 +33,12 @@ input{border:1px solid #b3d3ac}
 <a href="games.html">← 게임 목록</a>
 <h1>윤우의 영어 학습</h1>
 <style>
+#chatLog{display:flex;flex-direction:column;gap:10px;max-height:42vh;overflow:auto;padding:6px 0}
+#chatLog p{margin:0;padding:12px;border-radius:12px;max-width:82%;background:white;overflow-wrap:anywhere;line-height:1.5}
+#chatLog .mine{background:#dcefd4;align-self:flex-end}
+#chatForm{display:flex;align-items:center;gap:8px}
+#chatForm input{min-width:0;flex:1}
+#chatForm button{padding:12px;white-space:nowrap}
 #level{color:#28633e;font-weight:bold}
 #tools{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
 #tools button,#list button{font-size:14px;padding:10px}
@@ -51,6 +57,15 @@ input{width:100%;box-sizing:border-box;padding:14px;font-size:17px;border-radius
 <details><summary>100단계마다 열리는 기능</summary><div id="tools"></div></details>
 <input id="search" placeholder="영어 또는 한국어 검색" aria-label="사전 검색" hidden>
 <div id="list"></div>
+<div id="chat" hidden>
+ <div id="chatLog" aria-live="polite" lang="en"></div>
+ <form id="chatForm">
+  <input id="message" placeholder="영어로 메시지 보내기" aria-label="영어 메시지" maxlength="350" required>
+  <button id="send">보내기</button>
+ </form>
+ <button id="clearChat">새 대화</button>
+</div>
+<p id="source" hidden><a href="https://github.com/garfieldnate/kengdic">Kengdic</a> · <a href="MPL-2.0.txt">MPL 2.0</a></p>
 <section id="card">
 <div id="scene"></div><div id="score"></div>
 <progress id="bar" aria-label="진행률"></progress>
@@ -144,7 +159,14 @@ const adult=[
  ['Should we meet online?', 'Yes, I’ll send you the link.', '네, 링크를 보내드릴게요.', '업무 일정'],
  ['Could you share the agenda first?', 'Sure, I’ll email it today.', '네, 오늘 이메일로 보낼게요.', '업무 일정']
 ]
-const dictionary=[...words,...lessons.phrases,...[...lessons.talk,...adult].map(([,b,c])=>[b,c])]
+const common=[
+ ['apple','사과'],['elephant','코끼리'],['computer','컴퓨터'],['school','학교'],['book','책'],
+ ['water','물'],['friend','친구'],['love','사랑'],['family','가족'],['happy','행복한'],
+ ['hello','안녕하세요'],['dog','개'],['cat','고양이'],['banana','바나나'],['orange','오렌지'],
+ ['house','집'],['music','음악'],['student','학생'],['teacher','선생님'],['English','영어'],
+ ['beautiful','아름다운'],['thank you','감사합니다'],['good morning','좋은 아침입니다']
+]
+const dictionary=[...common,...words,...lessons.phrases,...[...lessons.talk,...adult].map(([,b,c])=>[b,c])]
 const key='yunwoo.english.v1'
 const state=JSON.parse(localStorage.getItem(key)) || {passed:0,studied:0,favorites:[],errors:[],perfect:0}
 const save=()=>localStorage.setItem(key,JSON.stringify(state))
@@ -186,6 +208,8 @@ function button(text,action) {
 function reset(name) {
  speechSynthesisSafe()
  mode=name
+ el('chat').hidden=true
+ el('source').hidden=true
  el('search').hidden=true
  el('card').hidden=true
  el('list').replaceChildren()
@@ -205,10 +229,28 @@ function browse(items,search=false) {
  reset(search?'dictionary':'list')
  el('search').hidden=!search
  el('search').value=''
+ let limit=40
  function filter(){
   const term=el('search').value.trim().toLowerCase()
   el('list').replaceChildren()
-  for(const item of items.filter(pair=>pair.join(' ').toLowerCase().includes(term))) {
+  let results=items
+  if(search && term) {
+   const exact=[],articles=[],partial=[],seen=new Set()
+   const query=term.replace(/\s+/g,'')
+   for(const item of items) {
+    const en=item[0].toLowerCase().replace(/\s+/g,'')
+    const ko=item[1].replace(/\s+/g,'')
+    if(!en.includes(query) && !ko.includes(query)) continue
+    const key=en+'|'+ko
+    if(seen.has(key)) continue
+    seen.add(key)
+    if(en===query || ko===query) exact.push(item)
+    else if(en.replace(/^(an?|the)/,'')===query && /^(an?|the)\s/i.test(item[0])) articles.push(item)
+    else partial.push(item)
+   }
+   results=exact.concat(articles,partial)
+  }
+  for(const item of search?results.slice(0,limit):results) {
    el('list').append(button(item.join(' · '),()=>speak(item[0])))
    if(state.passed>=100) {
     const favorite=state.favorites.some(pair=>pair[0]===item[0])
@@ -220,10 +262,11 @@ function browse(items,search=false) {
     }))
    }
   }
+  if(search && results.length>limit) el('list').append(button('더 보기',()=>{limit+=40;filter()}))
   if(!el('list').children.length) el('feedback').textContent='표시할 항목이 없어요.'
   else el('feedback').textContent=''
  }
- el('search').oninput=filter
+ el('search').oninput=()=>{limit=40;filter()}
  filter()
 }
 function next(text,action) {
@@ -274,7 +317,7 @@ function question() {
  el('bar').value=index
  el('score').textContent=(index+1)+' / '+round.length+' · 정답 '+score
  const item=round[index]
- const talk=mode==='talk' || mode==='adult'
+ const talk=mode==='review' || mode==='adult'
  const reverse=mode==='reverse'
  const prompt=reverse?1:0
  const answer=1-prompt
@@ -365,7 +408,7 @@ function openFeature(i) {
   return practice()
  }
  if(i===4 || i===5) return start(i===4?'reverse':'listening',shuffle(cards))
- if(i===6) return start('talk',shuffle(lessons.talk))
+ if(i===6) return start('review',shuffle(lessons.talk))
  if(i===7) {
   reset('history')
   const input=document.createElement('input')
@@ -381,11 +424,97 @@ function openFeature(i) {
   el('feedback').textContent='🏆 1,000단계 완주 · 만점 퀴즈 '+state.perfect+'회 · 정답 '+state.perfect*20+'개'
  }
 }
-el('dictionary').onclick=()=>browse(dictionary,true)
+let dictionaryData
+function openDictionary(){
+ browse(dictionaryData || dictionary,true)
+ el('source').hidden=false
+ el('search').focus()
+ if(dictionaryData) return
+ el('feedback').textContent='사전을 불러오는 중이에요.'
+ const script=document.createElement('script')
+ script.src='dictionary.js'
+ script.onload=()=>{
+  dictionaryData=dictionary.concat(window.kengdic)
+  if(mode!=='dictionary') return
+  const term=el('search').value
+  browse(dictionaryData,true)
+  el('source').hidden=false
+  el('search').value=term
+  el('search').oninput()
+ }
+ script.onerror=()=>{
+  if(mode==='dictionary') el('feedback').textContent='전체 사전을 불러오지 못했어요. 영어사전을 다시 눌러 주세요.'
+ }
+ document.head.append(script)
+}
+el('dictionary').onclick=openDictionary
 el('study').onclick=study
 el('quiz').onclick=quiz
 el('adult').onclick=()=>start('adult',adult)
-el('talk').onclick=()=>start('talk',lessons.talk)
+let worker, waiting=false, chatStatus=''
+const messages=[]
+function showChat(){
+ reset('talk')
+ el('chat').hidden=false
+ el('feedback').textContent=chatStatus
+ el('send').disabled=waiting
+ el('clearChat').disabled=waiting
+ if(!worker) connectChat()
+}
+function chatMessage(role,content){
+ messages.push({role,content})
+ const line=document.createElement('p')
+ line.textContent=content
+ if(role==='user') line.className='mine'
+ el('chatLog').append(line)
+ el('chatLog').scrollTop=el('chatLog').scrollHeight
+}
+function updateChat(status,busy){
+ chatStatus=status
+ waiting=busy
+ el('send').disabled=el('clearChat').disabled=busy
+ if(mode==='talk') el('feedback').textContent=status
+}
+function connectChat(){
+ updateChat('AI 준비 중 · 처음에는 약 182MB를 내려받아요.',true)
+ function failed(){
+  worker?.terminate()
+  worker=null
+  if(messages.at(-1)?.role==='user'){
+   el('message').value=messages.pop().content
+   el('chatLog').lastChild.remove()
+  }
+  updateChat('AI 연결에 실패했어요. 인터넷 연결을 확인하고 다시 보내 주세요.',false)
+ }
+ try {
+  worker=new Worker('chat-worker.js',{type:'module'})
+  worker.onerror=failed
+  worker.onmessage=({data})=>{
+   if(data.error) return failed()
+   if(data.progress!==undefined) return updateChat('AI 준비 중 · '+data.progress+'%',true)
+   if(data.reply) chatMessage('assistant',data.reply)
+   updateChat('',false)
+  }
+  worker.postMessage([])
+ } catch {failed()}
+}
+el('chatForm').onsubmit=event=>{
+ event.preventDefault()
+ const text=el('message').value.trim()
+ if(!text || waiting) return
+ if(!worker) return connectChat()
+ chatMessage('user',text)
+ el('message').value=''
+ updateChat('AI가 답변을 작성하고 있어요…',true)
+ worker.postMessage(messages.slice(-7))
+}
+el('clearChat').onclick=()=>{
+ messages.length=0
+ el('chatLog').replaceChildren()
+ el('message').value=''
+ el('message').focus()
+}
+el('talk').onclick=showChat
 el('listen').onclick=()=>speak(el('word').textContent)
 study()
 function speak(text, rate=.85) {
