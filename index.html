@@ -11,7 +11,7 @@ body{margin:0;background:#090e22;color:white;font:bold 16px Arial;text-align:cen
 @media(max-height:450px){#touch2{top:52px}header{top:12px}#touch button,#touch2 button{height:42px}}</style>
 <a href="games.html?v=6" style="position:fixed;top:8px;right:8px;z-index:9;padding:9px 12px;background:#141933ea;color:white;border:1px solid #515d86;border-radius:10px;font:bold 13px Arial;text-decoration:none">☰ 게임 목록</a><header id=hud></header><footer id=help></footer><div id=msg></div>
 <main id=menu><b>◆　 1 V 1　 /　 H E R O　 D U E L　 ◆</b><h1>NEON <b>RAID</b> 3D</h1>
-<div id=wallet></div><div><button id=openShop>캐릭터 상점</button><button id=solo>AI와 대전</button><button id=local style="background:white">한 컴퓨터에서 2인 대전</button><button id=net>같은 Wi-Fi 대전</button></div>
+<div id=wallet></div><div><button id=openShop disabled>캐릭터 상점</button><button id=solo disabled>AI와 대전</button><button id=local disabled style="background:white">한 컴퓨터에서 2인 대전</button><button id=net disabled>같은 Wi-Fi 대전</button></div>
 <p><b>1P　WASD + 스페이스</b>　 /　 <strong>2P　방향키 + 엔터</strong><br>자동 조준　·　라운드 승리 💎 10　·　3점 먼저 따면 승리</p></main>
 <section id=shop hidden><h2>캐릭터 상점　<b id=balance></b></h2><p id=notice></p><div id=cards></div><br><button id=closeShop>메뉴로 돌아가기</button></section>
 <button id=back hidden>⌂</button>
@@ -147,6 +147,7 @@ for(const [group,second] of [[touch,false],[touch2,true]]){
  })
 }
 function begin(m){mode=m;s=fresh();menu.hidden=true;back.hidden=false;ready=m!=='net';touch.hidden=!mobile;touch2.hidden=!mobile||m!=='local'}
+for(const btn of [solo,local,openShop,net])btn.disabled=false
 solo.onclick=()=>begin('ai')
 local.onclick=()=>begin('local')
 if(location.hostname.endsWith(".github.io")) net.hidden=true

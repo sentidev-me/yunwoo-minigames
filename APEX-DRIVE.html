@@ -30,6 +30,7 @@
       nav button {width:44px}
       #wallet,#distance,#modelTag,#task,#instruments {background:var(--panel);padding:9px;border-radius:12px}
       #wallet i,#logo b,#gear {color:var(--accent)}
+      .actions button:disabled {opacity:.6;cursor:wait}
       #room {display:none;color:white;background:var(--panel);padding:12px;border-radius:12px;text-decoration:none}
       body[data-screen=home] #room {display:block}
       #logo {font-weight:900;font-style:italic}
@@ -124,19 +125,19 @@
           <span>APEX<i></i><i></i><i></i></span><b>DRIVE</b>
         </h1>
         <div class="actions">
-          <button class="action primary" id="free">
+          <button class="action primary" id="free" disabled>
             <svg viewBox="0 0 24 24">
               <path d="M8 3 3 21m13-18 5 18M12 3v3m0 4v4m0 4v3" /></svg
             >자유 주행<span class="chev">››</span>
           </button>
-          <button class="action" id="career">
+          <button class="action" id="career" disabled>
             <svg viewBox="0 0 24 24">
               <path
                 d="M6 3h12v5c0 10-12 10-12 0ZM6 5H2q0 7 6 7m10-7h4q0 7-6 7m-4 3v5m-5 1h10"
               /></svg
             >커리어<small id="progress"></small>
           </button>
-          <button class="action" id="shop">
+          <button class="action" id="shop" disabled>
             <svg viewBox="0 0 24 24">
               <path
                 d="M3 11 6 5h12l3 6v7H3ZM3 11h18M6 14h2m8 0h2M5 18v2m14-2v2"
@@ -4201,7 +4202,13 @@ void main() {
  * Copyright 2010-2023 Three.js Authors
  * SPDX-License-Identifier: MIT
  */
-</script><!--
+</script>
+    <script>
+      for(const id of ["free","career","shop"]){
+        const button=document.getElementById(id)
+        if(button.onclick)button.disabled=false
+      }
+    </script><!--
 The MIT License
 
 Copyright © 2010-2023 three.js authors
