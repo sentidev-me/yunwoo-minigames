@@ -23,7 +23,7 @@ p{line-height:1.7;word-break:keep-all}
 <canvas id="world"></canvas>
 <div id="panel">
 <h1 id="title">스카이 플립</h1>
-<p id="info">길게 눌러 가속하세요.<br>360° 턴 버튼으로 한 바퀴 돌아요.<br>뒤집힌 채 착지하면 게임 오버!</p>
+<p id="info">길게 눌러 가속하세요.<br>360° 턴 버튼으로 한 바퀴 돌아요.<br>차가 많이 기울거나 뒤집힌 채 착지하면 게임 오버!</p>
 <button id="start">출발</button>
 </div>
 <header><a href="games.html?v=7">← 게임방</a><span id="score">0점</span><button id="pause">일시정지</button></header>
@@ -44,7 +44,7 @@ function resize(){
 }
 resize()
 addEventListener('resize',resize)
-let landing=false,queued=false,turnLeft=0,turnUsed=false
+let landing=false,queued=false,turnLeft=0
 let mode='ready',held=false,pointer=null,x=0,y=0,v=0,vy=0,angle=0,air=false,spin=0,score=0,bonus=0,coins=0,best=0,clock=0,until=0
 const taken=new Set()
 try{best=Number(localStorage.getItem('yunwoo.flip'))||0}catch{}
@@ -92,14 +92,14 @@ function stop(reason){
  }else{
   best=Math.max(score,best)
   try{localStorage.setItem('yunwoo.flip',best)}catch{}
-  el('title').textContent=reason==='fall'?'아슬아슬했어요!':'게임 오버! 차가 뒤집혔어요.'
+  el('title').textContent=reason==='fall'?'아슬아슬했어요!':reason==='tilted'?'게임 오버! 착지 각도가 너무 커요.':'게임 오버! 차가 뒤집혔어요.'
   el('info').textContent=score+'점 · 보석 '+coins+'개 · 최고 '+best+'점'
   el('start').textContent='다시 도전'
  }
 }
 el('turn').onclick=()=>{
  if(mode!=='play'||turnLeft>0)return
- if(air&&!landing){turnLeft=tau;turnUsed=true}
+ if(air&&!landing){turnLeft=tau}
  else queued=!queued
 }
 el('start').onclick=start
@@ -135,7 +135,7 @@ function update(dt){
   vy=v*Math.tan(slope(Math.floor(x/32)*32+14.95))
   landing=false
   spin=0
-  turnUsed=queued
+
   if(queued){turnLeft=tau;queued=false}
  }
  if(air){
@@ -148,13 +148,14 @@ function update(dt){
    turnLeft-=turn
    angle+=turn
    spin+=turn
-  }else if(held&&!turnUsed){
+  }else if(held){
    angle+=dt*9.5
    spin+=dt*9.5
   }
   if(ground!==null&&y<=ground){
    const tilt=slope(x)
-   if(Math.cos(angle-tilt)<0)return stop("crash")
+   const lean=Math.abs(Math.atan2(Math.sin(angle-tilt),Math.cos(angle-tilt)))
+   if(lean>50*Math.PI/180)return stop(lean>Math.PI/2?"crash":"tilted")
 
    const flips=Math.floor((spin+.35)/tau)
    if(flips){bonus+=flips*100;message('360° 턴 × '+flips+'  +'+flips*100)}
@@ -178,7 +179,7 @@ function update(dt){
  score=Math.floor(x)+bonus
  el('score').textContent=score+'점'
  el('turn').classList.toggle('active',queued||turnLeft>0)
- el('hint').textContent=queued?'다음 점프에 360° 턴':air&&turnUsed?'360° 턴 · 착지 준비':air?'바퀴가 아래일 때 손을 떼세요':'길게 눌러 가속'
+ el('hint').textContent=queued?'다음 점프에 360° 턴':air&&turnLeft>0?'360° 턴 · 착지 준비':air?'바퀴가 아래일 때 손을 떼세요':'길게 눌러 가속'
 }
 function draw(){
  const sky=ctx.createLinearGradient(0,0,0,height)
