@@ -15,17 +15,19 @@ button,a{border:0;border-radius:14px;padding:12px;background:#141132ce;color:whi
 h1{font-size:clamp(32px,9vw,58px);margin:0;color:#fff1af;text-shadow:0 4px #96396a}
 p{line-height:1.7;word-break:keep-all}
 #start{background:#ffdd58;color:#2f1634;padding:16px;font-size:19px}
-#hint{position:fixed;bottom:24px;width:100%;text-align:center;pointer-events:none;text-shadow:0 2px 4px #000}
+#turn{position:fixed;right:16px;bottom:20px;background:#a8ff6d;color:#13352b;border-radius:50%;width:82px;height:82px;font-size:18px}
+#turn.active{background:#fff09a}
+#hint{position:fixed;bottom:48px;width:calc(100% - 105px);text-align:center;pointer-events:none;text-shadow:0 2px 4px #000}
 #bonus{position:fixed;top:20%;width:100%;text-align:center;pointer-events:none;color:#ffec88;font-size:24px}
 </style>
 <canvas id="world"></canvas>
 <div id="panel">
 <h1 id="title">스카이 플립</h1>
-<p id="info">길게 눌러 가속하세요.<br>공중에서 누르면 회전해요.<br>착지 직전에는 차가 자동으로 수평을 맞춰요.</p>
+<p id="info">길게 눌러 가속하세요.<br>360° 턴 버튼으로 한 바퀴 돌아요.<br>착지 직전에는 차가 자동으로 수평을 맞춰요.</p>
 <button id="start">출발</button>
 </div>
 <header><a href="games.html?v=7">← 게임방</a><span id="score">0점</span><button id="pause">일시정지</button></header>
-<div id="bonus"></div><div id="hint" hidden>길게 눌러 가속</div>
+<button id="turn" hidden>360°<br>턴</button><div id="bonus"></div><div id="hint" hidden>길게 눌러 가속</div>
 <script>
 const el=id=>document.getElementById(id)
 const canvas=el('world'),ctx=canvas.getContext('2d')
@@ -42,7 +44,7 @@ function resize(){
 }
 resize()
 addEventListener('resize',resize)
-let landing=false
+let landing=false,queued=false,turnLeft=0
 let mode='ready',held=false,pointer=null,x=0,y=0,v=0,vy=0,angle=0,air=false,spin=0,score=0,bonus=0,coins=0,best=0,clock=0,until=0
 const taken=new Set()
 try{best=Number(localStorage.getItem('yunwoo.flip'))||0}catch{}
@@ -62,7 +64,8 @@ function slope(pos){
 }
 function reset(){
  x=y=v=vy=angle=spin=score=bonus=coins=clock=until=0
- air=held=landing=false
+ air=held=landing=queued=false
+ turnLeft=0
  taken.clear()
  el('score').textContent='0점'
 }
@@ -70,6 +73,7 @@ function start(){
  if(mode!=='paused')reset()
  mode='play'
  el('panel').hidden=true
+ el('turn').hidden=false
  el('hint').hidden=false
  el('pause').hidden=false
 }
@@ -78,6 +82,7 @@ function stop(reason){
  held=false
  pointer=null
  el('panel').hidden=false
+ el('turn').hidden=true
  el('hint').hidden=el('pause').hidden=true
  el('bonus').textContent=''
  if(reason==='paused'){
@@ -91,6 +96,11 @@ function stop(reason){
   el('info').textContent=score+'점 · 보석 '+coins+'개 · 최고 '+best+'점'
   el('start').textContent='다시 도전'
  }
+}
+el('turn').onclick=()=>{
+ if(mode!=='play'||turnLeft>0)return
+ if(air&&!landing)turnLeft=tau
+ else queued=!queued
 }
 el('start').onclick=start
 el('pause').onclick=()=>{if(mode==='play')stop('paused')}
@@ -125,13 +135,19 @@ function update(dt){
   vy=v*Math.tan(slope(Math.floor(x/32)*32+14.95))
   landing=false
   spin=0
+  if(queued){turnLeft=tau;queued=false}
  }
  if(air){
   vy-=19*dt
   y+=vy*dt
   const ahead=course(x+v*.22)
   if(vy<0 && ahead!==null && y+vy*.22-9.5*.22**2<=ahead)landing=true
-  if(landing){
+  if(turnLeft>0 && !landing){
+   const turn=Math.min(turnLeft,dt*15)
+   turnLeft-=turn
+   angle+=turn
+   spin+=turn
+  }else if(landing){
    const target=slope(x+v*.22)
    const delta=Math.atan2(Math.sin(target-angle),Math.cos(target-angle))
    angle+=delta*Math.min(1,dt*18)
@@ -143,10 +159,11 @@ function update(dt){
    const tilt=slope(x)
 
    const flips=Math.floor((spin+.35)/tau)
-   if(flips){bonus+=flips*100;message(flips+'회 회전! +'+flips*100)}
+   if(flips){bonus+=flips*100;message('360° 턴 × '+flips+'  +'+flips*100)}
    y=ground
    angle=tilt
    air=landing=false
+   turnLeft=0
   }else if(y< -4)return stop('fall')
  }else{
   y=ground
@@ -162,7 +179,8 @@ function update(dt){
  }
  score=Math.floor(x)+bonus
  el('score').textContent=score+'점'
- el('hint').textContent=landing?'자동 착지 중':air?'누르면 회전 · 떼면 멈춤':'길게 눌러 가속'
+ el('turn').classList.toggle('active',queued||turnLeft>0)
+ el('hint').textContent=queued?'다음 점프에 360° 턴':landing?'자동 착지 중':air?'누르면 회전 · 떼면 멈춤':'길게 눌러 가속'
 }
 function draw(){
  const sky=ctx.createLinearGradient(0,0,0,height)
@@ -201,12 +219,15 @@ function draw(){
     if(n===0)ctx.moveTo(px(pos),py(h))
     else ctx.lineTo(px(pos),py(h))
    }
-   ctx.strokeStyle='#70f7ec'
+   ctx.strokeStyle='#80dfff'
    ctx.lineWidth=4
    ctx.stroke()
    ctx.lineTo(px(offset+b),height)
    ctx.lineTo(px(offset+a),height)
-   ctx.fillStyle='#171633'
+   const road=ctx.createLinearGradient(0,floor-scale*4,0,height)
+   road.addColorStop(0,'#269eff')
+   road.addColorStop(1,'#073eaa')
+   ctx.fillStyle=road
    ctx.fill()
   }
   if(!taken.has(section)){
@@ -227,15 +248,29 @@ function draw(){
   ctx.beginPath()
   ctx.moveTo(-1,0);ctx.lineTo(-1.9,0);ctx.lineTo(-1,.22);ctx.fill()
  }
- ctx.fillStyle='#ff5579'
- ctx.fillRect(-1,-.25,2,.49)
- ctx.fillStyle='#a7f5ff'
+ ctx.fillStyle='#13c861'
  ctx.beginPath()
- ctx.moveTo(-.65,-.25);ctx.lineTo(-.32,-.65);ctx.lineTo(.35,-.65);ctx.lineTo(.7,-.25);ctx.fill()
+ ctx.moveTo(-1.45,.15);ctx.lineTo(-1.38,-.42);ctx.lineTo(-.77,-.35)
+ ctx.lineTo(-.35,-.73);ctx.lineTo(.35,-.73);ctx.lineTo(.83,-.3)
+ ctx.lineTo(1.4,-.18);ctx.lineTo(1.5,.12);ctx.lineTo(1.21,.32)
+ ctx.lineTo(-1.28,.32);ctx.closePath();ctx.fill()
+ ctx.fillStyle='#9bff63'
+ ctx.fillRect(-1.5,-.55,.65,.12)
+ ctx.fillRect(-1.35,-.45,.12,.25)
+ ctx.fillRect(-1.2,-.16,2.48,.08)
+ ctx.fillStyle='#153350'
+ ctx.beginPath()
+ ctx.moveTo(-.64,-.33);ctx.lineTo(-.29,-.64);ctx.lineTo(.29,-.64);ctx.lineTo(.65,-.33);ctx.fill()
+ ctx.fillStyle='#e7ffdc'
+ ctx.fillRect(1.18,-.13,.24,.11)
+ ctx.fillStyle='#ff4650'
+ ctx.fillRect(-1.39,-.18,.18,.14)
  for(const side of [-1,1]){
   ctx.fillStyle='#17142a'
-  ctx.beginPath();ctx.arc(side*.65,.22,.3,0,tau);ctx.fill()
-  ctx.strokeStyle='#fff2c0';ctx.lineWidth=.09;ctx.stroke()
+  ctx.beginPath();ctx.arc(side*.9,.22,.32,0,tau);ctx.fill()
+  ctx.strokeStyle='#a7bede';ctx.lineWidth=.09;ctx.stroke()
+  ctx.fillStyle='#d2f1f1'
+  ctx.beginPath();ctx.arc(side*.9,.22,.14,0,tau);ctx.fill()
  }
  ctx.restore()
 }
