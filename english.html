@@ -240,6 +240,7 @@ const adult=[
  ['Could you share the agenda first?', 'Sure, I’ll email it today.', '네, 오늘 이메일로 보낼게요.', '업무 일정']
 ]
 const common=[
+ ['empty','비어 있는'],['empty','빈'],['open','열려 있는'],['open','열다'],
  ['apple','사과'],['elephant','코끼리'],['computer','컴퓨터'],['school','학교'],['book','책'],
  ['water','물'],['friend','친구'],['love','사랑'],['family','가족'],['happy','행복한'],
  ['hello','안녕하세요'],['dog','개'],['cat','고양이'],['banana','바나나'],['orange','오렌지'],
@@ -555,7 +556,7 @@ function openDictionary(){
  const script=document.createElement('script')
  script.src='dictionary.js'
  script.onload=()=>{
-  dictionaryData=dictionary.concat(window.kengdic)
+  dictionaryData=dictionary.concat(window.kengdic.filter(([en,ko])=>!(en==='open' && ko==='비어있는')))
   if(mode!=='dictionary') return
   const term=el('search').value
   browse(dictionaryData,true)
