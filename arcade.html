@@ -1,6 +1,6 @@
-﻿<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>NEON RAID · 네온 레이드</title>
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>NEON RAID · 네온 레이드</title>
 <style>*{margin:0}body{display:grid;place-items:center;height:100dvh;background:radial-gradient(ellipse,#231549,#060617 70%);overflow:hidden}canvas{height:min(100dvh,150vw);width:min(66.667dvh,100vw);touch-action:none;box-shadow:0 0 70px #080519;border-inline:1px solid #423264;cursor:crosshair}@media(max-width:700px){body{padding-top:42px;height:calc(100dvh - 42px)}canvas{height:min(calc(100dvh - 42px),150vw);width:min(calc(66.667dvh - 28px),100vw)}}</style>
-<a href="games.html" style="position:fixed;top:8px;left:8px;z-index:9;padding:9px 12px;background:#141933ea;color:white;border:1px solid #515d86;border-radius:10px;font:bold 13px Arial;text-decoration:none">☰ 게임 목록</a><canvas width="540" height="810" id="game"></canvas><script>
+<a href="games.html?v=3" style="position:fixed;top:8px;left:8px;z-index:9;padding:9px 12px;background:#141933ea;color:white;border:1px solid #515d86;border-radius:10px;font:bold 13px Arial;text-decoration:none">☰ 게임 목록</a><canvas width="540" height="810" id="game"></canvas><script>
 const c=game.getContext('2d'),cyan='#56fff3',pink='#ff447e',gold='#ffda74',rnd=Math.random
 let mode='ready',score=0,best=0,hp=3,wave=1,t=0,x=270,y=690,keys={},drag=false,foes=[],shots=[],dust=[],cool=0,inv=0,left=0,next=0,ac
 try{best=+localStorage.neonBest||0}catch{}
