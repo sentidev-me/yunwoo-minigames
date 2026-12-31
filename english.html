@@ -1,15 +1,15 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>윤우의 영어 퀴즈</title>
+<title>윤우의 영어 학습</title>
 <style>
 body{background:#090b18;color:white;font:16px Arial,sans-serif;margin:auto;padding:24px;max-width:480px}
 a{color:#66f5df}h1{font-size:26px}
 button{font:bold 17px Arial;color:white;background:#272e50;border:2px solid transparent;border-radius:15px;padding:16px;cursor:pointer;touch-action:manipulation}
 button:enabled:hover,button:focus-visible{border-color:#66f5df}
 button:disabled{opacity:1}
-nav,#choices{display:grid;gap:10px}nav{grid-template-columns:repeat(3,1fr)}
+nav,#choices{display:grid;gap:10px}nav{grid-template-columns:repeat(2,1fr)}
 .selected,#next,.correct{background:#66f5df;color:#090b18}
 .wrong{background:#ff93bd;color:#090b18}
 section{text-align:center;background:#171b33;border-radius:22px;padding:20px;margin:18px 0}
@@ -25,12 +25,27 @@ nav button{padding:13px 3px;font-size:15px}
 #reply[hidden]{display:none}
 </style>
 <a href="games.html">← 게임 목록</a>
-<h1>윤우의 영어 퀴즈</h1>
-<nav><button id="words">단어</button><button id="phrases">문장</button><button id="talk">대화하기</button></nav>
-<section>
+<h1>윤우의 영어 학습</h1>
+<style>
+#level{color:#66f5df;font-weight:bold}
+#tools{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+#tools button,#list button{font-size:14px;padding:10px}
+#list{display:grid;gap:8px}
+#list button{text-align:left}
+input{width:100%;box-sizing:border-box;padding:14px;font-size:17px;border-radius:12px;margin:12px 0}
+#word{overflow-wrap:anywhere}
+#meaning{line-height:1.6}
+</style>
+<p id="level"></p>
+<nav><button id="dictionary">영어사전</button><button id="study">영어공부</button><button id="quiz">퀴즈 20문제</button><button id="talk">대화하기</button></nav>
+<details><summary>100단계마다 열리는 기능</summary><div id="tools"></div></details>
+<input id="search" placeholder="영어 또는 한국어 검색" aria-label="사전 검색" hidden>
+<div id="list"></div>
+<section id="card">
 <div id="scene"></div><div id="score"></div>
-<progress id="bar" aria-label="푼 문제"></progress>
+<progress id="bar" aria-label="진행률"></progress>
 <h2 id="word" lang="en"></h2>
+<p id="meaning"></p>
 <button id="listen">🔊 발음 듣기</button>
 </section>
 <div id="choices"></div>
@@ -83,93 +98,283 @@ function shuffle(items) {
  }
  return copy
 }
-let mode, round, missed, index, correct
-function start(topic, review) {
- window.speechSynthesis?.cancel()
- mode=topic
- round=mode=== "talk" ? [...(review || lessons.talk)] : shuffle(review || lessons[mode]).slice(0,10)
- missed=[]
- index=correct=0
- for(const name of Object.keys(lessons)) {
-  el(name).classList.toggle('selected',name===mode)
-  el(name).setAttribute('aria-pressed',name===mode)
- }
- el('bar').max=round.length
- show()
+const places = [
+ ['library','도서관'],['museum','박물관'],['station','역'],['park','공원'],['hospital','병원'],
+ ['airport','공항'],['theater','극장'],['market','시장'],['beach','해변'],['stadium','경기장']
+]
+const times = [
+ ['today','오늘'],['tomorrow','내일'],['next Monday','다음 주 월요일에'],['this weekend','이번 주말에'],
+ ['next week','다음 주에'],['this afternoon','오늘 오후에'],['next month','다음 달에'],
+ ['on Friday','금요일에'],['this evening','오늘 저녁에'],['next Sunday','다음 주 일요일에']
+]
+const patterns = [
+ ['I will visit the @ #.','나는 # $에 갈 거야.'],
+ ['Can we meet at the @ #?','# $에서 만날 수 있을까?'],
+ ['I want to go to the @ #.','나는 # $에 가고 싶어.'],
+ ['Let’s go to the @ #.','# $에 가자.'],
+ ['I have to go to the @ #.','나는 # $에 가야 해.'],
+ ['Are you going to the @ #?','너는 # $에 갈 예정이니?'],
+ ['She plans to visit the @ #.','그녀는 # $에 갈 계획이야.'],
+ ['We might meet at the @ #.','우리는 # $에서 만날지도 몰라.'],
+ ['Would you like to visit the @ #?','# $에 가 볼래?'],
+ ['Why don’t we meet at the @ #?','# $에서 만나는 건 어때?']
+]
+const words=[...lessons.words,...places,...times]
+const dictionary=[...words,...lessons.phrases,...lessons.talk.map(([,b,c])=>[b,c])]
+const key='yunwoo.english.v1'
+const state=JSON.parse(localStorage.getItem(key)) || {passed:0,studied:0,favorites:[],errors:[],perfect:0}
+const save=()=>localStorage.setItem(key,JSON.stringify(state))
+const level=()=>Math.min(1000,state.passed+1)
+function lesson(n) {
+ const k=n-1
+
+ const [time,when]=times[Math.floor(k/10)%10]
+ const sentences=places.map(([place,where],i)=>{
+  const [en,ko]=patterns[(Math.floor(k/100)+i*(k%10))%10]
+  return [
+  en.replace('@',place).replace('#',time),
+  ko.replace('#',when).replace('$',where)
+  ]
+ })
+ const vocabulary=Array.from({length:6},(_,i)=>words[(k*5+i)%words.length])
+ const phrases=Array.from({length:4},(_,i)=>lessons.phrases[(k+i)%12])
+ return [...vocabulary,...phrases,...sentences]
 }
-function updateScore() {
- el('bar').value=index
- el('score').textContent=round.length+'문제 중 '+index+'문제 완료 · 정답 '+correct+'개'
+let mode,round,index,score,answered,wrong
+const features=['즐겨찾기','오답 노트','느린 듣기','뜻 가리기','영어 고르기','듣기 퀴즈','대화 복습','이전 단계','철자 연습','완주 기록']
+function refresh() {
+ el('level').textContent=state.passed===1000?'🏆 1,000단계 완주!':level()+' / 1,000단계 · 공부 '+state.studied+'/20'
+ el('quiz').disabled=state.studied<20 && state.passed<1000
+ el('quiz').textContent=state.passed===1000?'최종 단계 복습':el('quiz').disabled?'🔒 퀴즈 20문제':'퀴즈 20문제'
+ el('tools').replaceChildren()
+ features.forEach((label,i)=>{
+  const b=button((i+1)*100+' · '+label,()=>openFeature(i))
+  b.disabled=state.passed<(i+1)*100
+  el('tools').append(b)
+ })
 }
-function show() {
- window.speechSynthesis?.cancel()
- updateScore()
+function button(text,action) {
+ const b=document.createElement('button')
+ b.textContent=text
+ b.onclick=action
+ return b
+}
+function reset(name) {
+ speechSynthesisSafe()
+ mode=name
+ el('search').hidden=true
+ el('card').hidden=true
+ el('list').replaceChildren()
  el('choices').replaceChildren()
- el('next').hidden=true
  el('feedback').textContent=''
- el('listen').hidden=index===round.length
- el('reply').hidden=true
- el('scene').textContent=mode==='talk' && round[index] ? round[index][3]+' · 알맞은 답을 골라 말해 보세요' : ''
- if(index===round.length) {
-  el('word').lang='ko'
-  el('word').textContent=missed.length?'학습 완료!':'모두 맞혔어요!'
-  el('next').textContent=missed.length?'틀린 '+missed.length+'문제 다시 풀기':'새 문제 풀기'
-  el('next').hidden=false
+ el('reply').hidden=el('next').hidden=true
+ el('word').hidden=el('listen').hidden=false
+ el('meaning').textContent=''
+ el('scene').textContent=''
+ el('score').textContent=''
+ el('bar').hidden=false
+ for(const b of document.querySelectorAll('nav button')) b.classList.toggle('selected',b.id===name)
+ refresh()
+}
+function speechSynthesisSafe(){window.speechSynthesis?.cancel()}
+function browse(items,search=false) {
+ reset(search?'dictionary':'list')
+ el('search').hidden=!search
+ el('search').value=''
+ function filter(){
+  const term=el('search').value.trim().toLowerCase()
+  el('list').replaceChildren()
+  for(const item of items.filter(pair=>pair.join(' ').toLowerCase().includes(term))) {
+   el('list').append(button(item.join(' · '),()=>speak(item[0])))
+   if(state.passed>=100) {
+    const favorite=state.favorites.some(pair=>pair[0]===item[0])
+    el('list').append(button(favorite?'★ 저장됨':'☆ 저장',()=>{
+     state.favorites=state.favorites.filter(pair=>pair[0]!==item[0])
+     if(!favorite) state.favorites.push(item)
+     save()
+     filter()
+    }))
+   }
+  }
+  if(!el('list').children.length) el('feedback').textContent='표시할 항목이 없어요.'
+  else el('feedback').textContent=''
+ }
+ el('search').oninput=filter
+ filter()
+}
+function next(text,action) {
+ el('next').hidden=false
+ el('next').textContent=text
+ el('next').onclick=action
+}
+function study() {
+ reset('study')
+ if(state.passed===1000) return openFeature(9)
+ if(state.studied===20) {
+  el('feedback').textContent='공부 완료! 20문제를 모두 맞히면 레벨업해요.'
+  next('퀴즈 시작',quiz)
+  el('list').append(button('학습 카드 다시 보기',()=>browse(lesson(level()))))
   return
  }
- const question=round[index]
+ const item=lesson(level())[state.studied]
+ el('card').hidden=false
+ el('score').textContent='공부 '+(state.studied+1)+' / 20'
+ el('bar').max=20
+ el('bar').value=state.studied
+ el('word').textContent=item[0]
  el('word').lang='en'
- el('word').textContent=question[0]
- const options=shuffle(lessons[mode].filter(item=>item!==question)).slice(0,3)
- for(const item of shuffle([...options,question])) {
-  const button=document.createElement('button')
-  button.textContent=item[1]
-  if(mode==='talk') button.lang='en'
-  button.onclick=()=>{
+ el('listen').onclick=()=>speak(item[0])
+ el('meaning').textContent=item[1]
+ next('공부 완료 · 다음',()=>{
+  state.studied++
+  save()
+  study()
+ })
+}
+function quiz() {
+ if(state.studied<20 && state.passed<1000) return
+ start('quiz',shuffle(lesson(level())))
+}
+function start(name,items) {
+ mode=name
+ round=items
+ index=score=0
+ wrong=[]
+ question()
+}
+function question() {
+ reset(mode)
+ answered=false
+ el('card').hidden=false
+ el('bar').max=round.length
+ el('bar').value=index
+ el('score').textContent=(index+1)+' / '+round.length+' · 정답 '+score
+ const item=round[index]
+ const talk=mode==='talk'
+ const reverse=mode==='reverse'
+ const prompt=reverse?1:0
+ const answer=1-prompt
+ el('scene').textContent=talk?item[3]+' · 알맞은 답을 골라 말해 보세요':reverse?'영어 표현을 고르세요':'뜻을 고르세요'
+ el('word').textContent=item[prompt]
+ el('word').lang=reverse?'ko':'en'
+ el('word').hidden=mode==='listening'
+ el('listen').hidden=reverse
+ el('listen').onclick=()=>speak(item[0])
+ if(mode==='listening') speak(item[0])
+ const pool=talk?lessons.talk:round
+ const alternatives=shuffle(pool.filter(pair=>pair[answer]!==item[answer] && (talk || words.includes(pair)===words.includes(item))))
+ for(const pair of shuffle([item,...alternatives.slice(0,3)])) {
+  const b=button(pair[answer],()=>{
+   if(answered) return
+   answered=true
    for(const choice of el('choices').children) {
     choice.disabled=true
-    if(choice.textContent===question[1]) choice.classList.add('correct')
+    if(choice.textContent===item[answer]) choice.classList.add('correct')
    }
-   if(item===question) correct++
+   if(pair===item) score++
    else {
-    missed.push(question)
-    button.classList.add('wrong')
+    b.classList.add('wrong')
+    wrong.push(item)
+    if(!state.errors.some(pair=>pair[0]===item[0])) state.errors.push(item)
+    save()
    }
-   el('feedback').textContent=item===question?'정답이에요!':'정답은 “'+question[1]+'”예요.'
-   if(mode==='talk') {
-    el('feedback').textContent=(item===question?'정답! ':'이렇게 답해 보세요. ')+question[1]+' · '+question[2]
+   el('bar').value=index+1
+   el('score').textContent=(index+1)+' / '+round.length+' · 정답 '+score
+   el('feedback').textContent=(pair===item?'정답! ':'정답은 ')+item[answer]+(talk?' · '+item[2]:'')
+   if(talk) {
     el('reply').hidden=false
-    el('reply').onclick=()=>speak(question[1])
+    el('reply').onclick=()=>speak(item[1])
    }
-   index++
-   updateScore()
-   el('next').textContent=index===round.length?'결과 보기':'다음 문제'
-   el('next').hidden=false
-  }
-  el('choices').append(button)
+   next(index+1===round.length?'결과 보기':'다음 문제',()=>{
+    index++
+    if(index===round.length) finish()
+    else question()
+   })
+  })
+  el('choices').append(b)
  }
 }
-el('next').onclick=()=>{
- if(el('listen').hidden) start(mode,missed.length?missed:null)
- else show()
+function finish() {
+ reset(mode)
+ el('feedback').textContent=score+' / '+round.length+' 정답'
+ if(mode==='quiz' && !wrong.length && state.passed<1000) {
+  state.passed++
+  state.studied=0
+  state.perfect++
+  save()
+  refresh()
+  el('feedback').textContent+=' · '+state.passed+'단계 통과! '+(state.passed===1000?'완주 축하해요!':'레벨업!')
+  if(state.passed%100===0) el('feedback').textContent+=' · '+features[state.passed/100-1]+' 기능이 열렸어요.'
+  next(state.passed===1000?'완주 기록':'다음 단계 공부',study)
+ } else if(mode==='quiz' && !wrong.length) {
+  next('완주 기록',()=>openFeature(9))
+ } else if(mode==='quiz') {
+  next('20문제 다시 풀기',quiz)
+  el('list').append(button('틀린 문제 복습',()=>browse(wrong)))
+ } else next('다시 연습',()=>start(mode,round))
 }
+function openFeature(i) {
+ const cards=lesson(level())
+ if(i===0) return browse(state.favorites)
+ if(i===1) return browse(state.errors)
+ if(i===2 || i===3 || i===8) {
+  reset('practice')
+  let pos=0
+  function practice(){
+   const item=cards[pos]
+   el('card').hidden=false
+   el('bar').hidden=true
+   el('word').textContent=item[0]
+   el('word').lang='en'
+   el('meaning').textContent=i===3?'':item[1]
+   el('listen').onclick=()=>speak(item[0],i===2?.6:.85)
+   el('choices').replaceChildren()
+   if(i===3) el('choices').append(button('뜻 보기',()=>el('meaning').textContent=item[1]))
+   if(i===8) {
+    el('word').textContent='영어로 입력하세요'
+    const input=document.createElement('input')
+    input.setAttribute('aria-label','영어 철자')
+    el('choices').append(input,button('확인',()=>el('feedback').textContent=input.value.trim().toLowerCase()===item[0].toLowerCase()?'정답!':item[0]))
+   }
+   next('다음 카드',()=>{pos=(pos+1)%cards.length;el('feedback').textContent='';practice()})
+  }
+  return practice()
+ }
+ if(i===4 || i===5) return start(i===4?'reverse':'listening',shuffle(cards))
+ if(i===6) return start('talk',shuffle(lessons.talk))
+ if(i===7) {
+  reset('history')
+  const input=document.createElement('input')
+  input.type='number'
+  input.min=1
+  input.max=state.passed
+  input.value=state.passed
+  input.setAttribute('aria-label','복습 단계')
+  el('list').append(input,button('이전 단계 공부',()=>{if(input.validity.valid && input.value) browse(lesson(input.valueAsNumber))}))
+ }
+ if(i===9) {
+  reset('record')
+  el('feedback').textContent='🏆 1,000단계 완주 · 만점 퀴즈 '+state.perfect+'회 · 정답 '+state.perfect*20+'개'
+ }
+}
+el('dictionary').onclick=()=>browse(dictionary,true)
+el('study').onclick=study
+el('quiz').onclick=quiz
+el('talk').onclick=()=>start('talk',lessons.talk)
 el('listen').onclick=()=>speak(el('word').textContent)
-function speak(text) {
+study()
+function speak(text, rate=.85) {
  if(!window.speechSynthesis) {
   el('feedback').textContent='이 브라우저에서는 발음 듣기를 지원하지 않아요.'
   return
  }
  const speech=new SpeechSynthesisUtterance(text)
  speech.lang='en-US'
- speech.rate=.85
+ speech.rate=rate
  speech.onerror=event=>{
   if(!['canceled','interrupted'].includes(event.error)) el('feedback').textContent='기기의 영어 음성 설정을 확인해 주세요.'
  }
  speechSynthesis.cancel()
  speechSynthesis.speak(speech)
 }
-for(const topic of Object.keys(lessons)) el(topic).onclick=()=>start(topic)
-start('words')
-</script>
-</html>
-
+</script></html>
