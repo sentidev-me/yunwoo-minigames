@@ -12,14 +12,14 @@ img{width:100%;aspect-ratio:5/3;object-fit:cover;display:block}article{padding:2
 </style>
 <main><header><svg viewBox="0 0 48 32" fill="none" stroke="currentColor" stroke-width="3"><path d="M14 3H34Q42 3 45 24Q45 34 34 24H14Q3 34 3 24Q6 3 14 3Z"/><path d="M10 14h10m-5-5v10M31 16h3m2-5h3"/></svg>YUNWOO ARCADE</header>
 <h1>윤우의 게임방</h1><section id="list"></section></main>
-<script src="games.js?v=4"></script><script>
+<script src="games.js?v=5"></script><script>
 for(const g of games){
  const card=document.createElement('a')
  card.href=g.url
  card.innerHTML='<img alt=""><article><small></small><h2></h2><p></p><span><strong></strong> <b>▶</b></span></article>'
  card.querySelector('strong').textContent=g.action || '게임 시작'
  if(g.image) card.querySelector('img').src=g.image
- else card.querySelector('img').outerHTML='<div class=letters>'+(g.url==='piano.html'?'🎹':'ABC')+'</div>'
+ else card.querySelector('img').outerHTML='<div class=letters>'+(g.url==='jump.html'?'☁️':g.url==='piano.html'?'🎹':'ABC')+'</div>'
  card.querySelector('small').textContent=g.genre+'　·　'+g.players
  card.querySelector('h2').textContent=g.title
  card.querySelector('p').textContent=g.description
