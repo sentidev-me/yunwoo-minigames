@@ -32,13 +32,54 @@ input{border:1px solid #b3d3ac}
 </style>
 <a href="games.html">← 게임 목록</a>
 <h1>윤우의 영어 학습</h1>
+<button id="homeBack" hidden>← 홈</button>
+<div id="homeIntro" hidden>
+ <h2>오늘은 어떤 이야기를 할까요?</h2>
+ <form id="homeForm">
+  <input id="homeMessage" placeholder="영어로 메시지 보내기" aria-label="영어 메시지" maxlength="350" required>
+  <button aria-label="보내기">↑</button>
+ </form>
+</div>
 <style>
-#chatLog{display:flex;flex-direction:column;gap:10px;max-height:42vh;overflow:auto;padding:6px 0}
+body.chatting{padding:0;max-width:none;background:#fcfdfb;overflow:hidden}
+.chatting > :not(#chat):not(#feedback){display:none}
+#chat:not([hidden]){display:flex;flex-direction:column;height:100vh;height:100dvh;max-width:760px;margin:auto;padding:0 18px;box-sizing:border-box}
+.chatHeader{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #dce8d9;padding:12px 0}
+.chatHeader button{padding:10px;font-size:14px;background:transparent}
+#historyPanel{border:0;margin:0;height:100%;max-height:100%;width:min(310px,80vw);background:#f2f7ef;color:#193c28;padding:18px;box-sizing:border-box}
+#historyPanel::backdrop{background:#12281955}
+#threads{display:grid;gap:8px}
+#threads button{text-align:left;font-size:15px;overflow-wrap:anywhere}
+#welcome{margin:auto 0;text-align:center}
+#welcome h2{font-size:clamp(20px,5vw,28px);letter-spacing:-.04em}
+#welcome button{display:block;margin:10px auto;background:#f0f6eb;font-size:15px;padding:12px 16px}
+#chatLog{display:flex;flex-direction:column;gap:16px;flex:1;min-height:0;overflow:auto;padding:18px 0}
+#welcome:not([hidden])+#chatLog{flex:0;padding:0}
+#chatLog p:not(.mine){padding-left:0;background:transparent}
+#chatLog p:not(.mine)::before{content:"AI";display:block;color:#28633e;font-weight:bold;font-size:13px;margin-bottom:6px}
+#chatForm{border:1px solid #bbd4b7;border-radius:22px;background:white;padding:6px 8px;margin:8px 0 max(14px,env(safe-area-inset-bottom))}
+#chatForm input{border:none;margin:0;background:transparent;padding:12px 6px}
+#chatForm button{background:#28633e;color:white;border-radius:50%;font-size:22px;width:42px;height:42px;padding:0}
+#chatForm button:disabled{background:#e3eddf;color:#476549}
+.chatting #feedback{position:fixed;bottom:82px;left:50%;transform:translateX(-50%);width:90%;max-width:720px;text-align:center;font-size:13px;min-height:0;margin:0;background:#fcfdfb}
+.chatting #feedback:empty{display:none}
+.chatting #chatForm{margin-top:40px}
 #chatLog p{margin:0;padding:12px;border-radius:12px;max-width:82%;background:white;overflow-wrap:anywhere;line-height:1.5}
 #chatLog .mine{background:#dcefd4;align-self:flex-end}
 #chatForm{display:flex;align-items:center;gap:8px}
 #chatForm input{min-width:0;flex:1}
 #chatForm button{padding:12px;white-space:nowrap}
+body.home{max-width:620px;min-height:100dvh;box-sizing:border-box;display:flex;flex-direction:column;background:#fcfdfb}
+.home h1{font-size:19px;margin:20px 0 0}
+#homeIntro{margin:auto 0 26px;text-align:center}
+#homeIntro h2{font-size:clamp(22px,5vw,32px);letter-spacing:-.05em;margin-bottom:28px}
+#homeForm{display:flex;align-items:center;border:1px solid #c4d7c0;background:white;padding:8px;border-radius:24px;box-shadow:0 4px 14px #1c51200b}
+#homeForm input{min-width:0;border:0;margin:0;flex:1;padding:12px}
+#homeForm button{width:44px;height:44px;border-radius:50%;padding:0;background:#28633e;color:white;font-size:23px}
+.home nav button{background:#edf5e9;border-radius:16px;padding:18px 4px}
+.home #level{font-size:14px;margin:0 0 12px}
+.home details{margin-bottom:auto}
+#homeBack{padding:9px 14px;margin-bottom:12px}
 #level{color:#28633e;font-weight:bold}
 #tools{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
 #tools button,#list button{font-size:14px;padding:10px}
@@ -58,12 +99,27 @@ input{width:100%;box-sizing:border-box;padding:14px;font-size:17px;border-radius
 <input id="search" placeholder="영어 또는 한국어 검색" aria-label="사전 검색" hidden>
 <div id="list"></div>
 <div id="chat" hidden>
+ <header class="chatHeader">
+  <button id="history" aria-label="대화 목록">☰ 대화 목록</button>
+  <button id="chatHome">홈</button>
+  <button id="clearChat">새 대화</button>
+ </header>
+  <dialog id="historyPanel">
+  <div class="chatHeader"><button id="backStudy">← 홈으로</button><button id="closeHistory">닫기</button></div>
+  <h2>지난 대화</h2>
+  <div id="threads"></div>
+ </dialog>
+ <div id="welcome">
+  <h2>오늘은 어떤 이야기를 할까요?</h2>
+  <button>What do you do for fun?</button>
+  <button>Can we talk about school?</button>
+  <button>What is your favorite food?</button>
+ </div>
  <div id="chatLog" aria-live="polite" lang="en"></div>
  <form id="chatForm">
   <input id="message" placeholder="영어로 메시지 보내기" aria-label="영어 메시지" maxlength="350" required>
-  <button id="send">보내기</button>
+  <button id="send" aria-label="보내기">↑</button>
  </form>
- <button id="clearChat">새 대화</button>
 </div>
 <p id="source" hidden><a href="https://github.com/garfieldnate/kengdic">Kengdic</a> · <a href="MPL-2.0.txt">MPL 2.0</a></p>
 <section id="card">
@@ -208,6 +264,10 @@ function button(text,action) {
 function reset(name) {
  speechSynthesisSafe()
  mode=name
+ document.body.classList.toggle('chatting',name==='talk')
+ document.body.classList.toggle('home',name==='home')
+ el('homeIntro').hidden=name!=='home'
+ el('homeBack').hidden=name==='home'
  el('chat').hidden=true
  el('source').hidden=true
  el('search').hidden=true
@@ -453,6 +513,23 @@ el('quiz').onclick=quiz
 el('adult').onclick=()=>start('adult',adult)
 let worker, waiting=false, chatStatus=''
 const messages=[]
+const historyKey='yunwoo.chat.v1'
+let threads=JSON.parse(localStorage.getItem(historyKey)) || []
+let active=null
+function saveThread(){
+ if(!messages.length) return
+ active ??= Date.now()
+ threads=threads.filter(t=>t.id!==active)
+ threads.unshift({id:active,items:[...messages]})
+ try {localStorage.setItem(historyKey,JSON.stringify(threads))}
+ catch {threads=threads.slice(0,10)}
+}
+function renderMessage(role,content){
+ const line=document.createElement('p')
+ line.textContent=content
+ if(role==='user') line.className='mine'
+ el('chatLog').append(line)
+}
 function showChat(){
  reset('talk')
  el('chat').hidden=false
@@ -462,11 +539,10 @@ function showChat(){
  if(!worker) connectChat()
 }
 function chatMessage(role,content){
+ el('welcome').hidden=true
  messages.push({role,content})
- const line=document.createElement('p')
- line.textContent=content
- if(role==='user') line.className='mine'
- el('chatLog').append(line)
+ renderMessage(role,content)
+ if(role==='assistant') saveThread()
  el('chatLog').scrollTop=el('chatLog').scrollHeight
 }
 function updateChat(status,busy){
@@ -483,6 +559,7 @@ function connectChat(){
   if(messages.at(-1)?.role==='user'){
    el('message').value=messages.pop().content
    el('chatLog').lastChild.remove()
+   el('welcome').hidden=messages.length>0
   }
   updateChat('AI 연결에 실패했어요. 인터넷 연결을 확인하고 다시 보내 주세요.',false)
  }
@@ -494,6 +571,7 @@ function connectChat(){
    if(data.progress!==undefined) return updateChat('AI 준비 중 · '+data.progress+'%',true)
    if(data.reply) chatMessage('assistant',data.reply)
    updateChat('',false)
+   if(data.ready && el('message').value.trim()) el('chatForm').requestSubmit()
   }
   worker.postMessage([])
  } catch {failed()}
@@ -509,14 +587,58 @@ el('chatForm').onsubmit=event=>{
  worker.postMessage(messages.slice(-7))
 }
 el('clearChat').onclick=()=>{
+ active=null
  messages.length=0
+ el('welcome').hidden=false
  el('chatLog').replaceChildren()
  el('message').value=''
  el('message').focus()
 }
+el('history').onclick=()=>{
+ const panel=el('historyPanel')
+ el('threads').replaceChildren()
+ for(const thread of threads){
+  const entry=button(thread.items[0].content.slice(0,55),()=>{
+   if(waiting) return
+   active=thread.id
+   messages.splice(0,messages.length,...thread.items)
+   el('chatLog').replaceChildren()
+   for(const item of messages) renderMessage(item.role,item.content)
+   el('welcome').hidden=true
+   el('message').value=''
+   panel.close()
+   el('chatLog').scrollTop=el('chatLog').scrollHeight
+  })
+  entry.disabled=waiting
+  el('threads').append(entry)
+ }
+ if(!threads.length) el('threads').textContent='아직 저장된 대화가 없어요.'
+ panel.showModal()
+}
+el('closeHistory').onclick=()=>el('historyPanel').close()
+el('backStudy').onclick=()=>{
+ el('historyPanel').close()
+ reset('home')
+}
+for(const prompt of el('welcome').querySelectorAll('button')){
+ prompt.onclick=()=>{
+  el('message').value=prompt.textContent
+  if(!waiting) el('chatForm').requestSubmit()
+ }
+}
+el('chatHome').onclick=el('homeBack').onclick=()=>reset('home')
+el('homeForm').onsubmit=event=>{
+ event.preventDefault()
+ const text=el('homeMessage').value.trim()
+ if(!text) return
+ el('homeMessage').value=''
+ el('message').value=text
+ showChat()
+ if(!waiting) el('chatForm').requestSubmit()
+}
 el('talk').onclick=showChat
 el('listen').onclick=()=>speak(el('word').textContent)
-study()
+reset('home')
 function speak(text, rate=.85) {
  if(!window.speechSynthesis) {
   el('feedback').textContent='이 브라우저에서는 발음 듣기를 지원하지 않아요.'
