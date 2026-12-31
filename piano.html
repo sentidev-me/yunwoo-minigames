@@ -5,13 +5,18 @@
 <title>별빛 피아노</title>
 <style>
 *{box-sizing:border-box}
-body{margin:auto;max-width:480px;height:100vh;height:100dvh;display:flex;flex-direction:column;background:#101426;color:#fff;font:16px Arial,sans-serif;padding:12px}
+body{margin:auto;max-width:480px;height:100vh;height:100dvh;display:flex;flex-direction:column;background:radial-gradient(ellipse at top,#8134a9,transparent 60%),linear-gradient(150deg,#141653,#0b3768 65%,#6d207b);color:#fff;font:16px Arial,sans-serif;padding:12px}
 header,footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
 a{color:#b5dfff;text-decoration:none}
 button{border:0;border-radius:12px;padding:12px;color:#101426;background:#9cf8ed;font:bold 16px Arial;cursor:pointer}
-#board{position:relative;flex:1;min-height:0;margin:12px 0;overflow:hidden;border-radius:18px;background:#1a2340}
-canvas{width:100%;height:100%;display:block;touch-action:none}
-#panel{position:absolute;inset:0;background:#11162aee;display:grid;place-content:center;text-align:center;gap:12px;padding:16px}
+#board{position:relative;flex:1;min-height:0;margin:12px 0;overflow:hidden;border-radius:18px;background:radial-gradient(ellipse at 12% 20%,#b04efb99,transparent 45%),radial-gradient(ellipse at 90% 70%,#058ee5aa,transparent 52%),linear-gradient(155deg,#1f145d,#120d37 55%,#4c1464)}
+#board::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(white 1px,transparent 1.8px) 0 0/53px 69px,radial-gradient(#a6ecff 1.5px,transparent 2px) 14px 36px/97px 117px;opacity:.65}
+.flowers{position:absolute;inset:0;pointer-events:none}
+.flower{position:absolute;width:60px;height:60px;filter:drop-shadow(0 0 10px #ff8de1aa);opacity:.85}
+.flower i{position:absolute;inset:0;background:radial-gradient(ellipse 12px 17px at 50% 22%,#ffe2f8,var(--petal) 86%,transparent 91%)}
+.flower::after{content:"";position:absolute;inset:23px;background:#ffe581;border-radius:50%}
+canvas{position:relative;width:100%;height:100%;display:block;touch-action:none}
+#panel{position:absolute;inset:0;background:linear-gradient(150deg,#1a0c4677,#070e3a88);display:grid;place-content:center;text-align:center;gap:12px;padding:16px}
 #panel[hidden]{display:none}
 h1{font-size:30px;margin:0;color:#c7c4ff}
 p{line-height:1.6;margin:0}
@@ -20,10 +25,11 @@ p{line-height:1.6;margin:0}
 </style>
 <header><a href="games.html?v=4">← 게임방</a><strong id="score">0점</strong><button id="pause" disabled>일시정지</button></header>
 <div id="board">
+<div class="flowers" aria-hidden="true"></div>
 <canvas id="keys" aria-label="피아노 건반 네 줄"></canvas>
 <div id="panel">
 <h1 id="title">별빛 피아노</h1>
-<p id="info">빛나는 선에 닿는 건반을 누르세요.<br>PC는 D · F · J · K로 연주해요.</p>
+<p id="info">색깔 건반을 직접 눌러 연주하세요.<br>빛나는 선에 가까울수록 점수가 높아요.</p>
 <button id="slow">천천히 · 80 BPM</button>
 <button id="fast">빠르게 · 120 BPM</button>
 <button id="resume" hidden>계속 연주</button>
@@ -33,8 +39,19 @@ p{line-height:1.6;margin:0}
 <script>
 const el=id=>document.getElementById(id)
 const canvas=el('keys'), ctx=canvas.getContext('2d')
+for(const [x,y,size,color] of [[2,8,1.3,'#f071c7'],[83,17,.9,'#bc83ff'],[0,48,.7,'#efa4ff'],[88,60,1.2,'#ff67aa'],[6,82,.95,'#ae8fff'],[75,90,.65,'#ff9dcd']]){
+ const flower=document.createElement('div')
+ flower.className='flower'
+ flower.style.cssText='left:'+x+'%;top:'+y+'%;transform:scale('+size+');--petal:'+color
+ for(let i=0;i<6;i++){
+  const petal=document.createElement('i')
+  petal.style.transform='rotate('+i*60+'deg)'
+  flower.append(petal)
+ }
+ document.querySelector('.flowers').append(flower)
+}
 const colors=['#96e4ff','#b9a7ff','#ffb2d6','#89f4ce']
-const labels=['D','F','J','K']
+const tileY=(note,now,line)=>line+(now-note.time)*line/1500
 let audio, playing=false, notes=[], beat, start, elapsed, score, combo, lives, hits, frame
 let flashes=[0,0,0,0]
 function playTone(midi){
@@ -107,12 +124,16 @@ function miss(){
  update()
  if(!lives)finish()
 }
-function press(lane){
+function press(lane,y){
  if(!playing)return
  const now=performance.now()-start
- const note=notes.find(n=>!n.done && n.lane===lane && Math.abs(n.time-now)<=Math.min(250,beat*.42))
+ const line=canvas.clientHeight*.81
+ const candidates=notes.filter(n=>!n.done && n.lane===lane)
+ const note=candidates.find(n=>Math.abs(tileY(n,now,line)-y)<=36)
+   || candidates.find(n=>Math.abs(n.time-now)<=Math.min(300,beat*.45))
+ if(!note)return
  flashes[lane]=now+130
- if(!note){miss();return}
+
  note.done=true
  hits++
  combo++
@@ -135,38 +156,37 @@ function draw(){
   ctx.fillStyle=flashes[i]>now?colors[i]+'55':'#ffffff08'
   ctx.fillRect(i*unit+1,0,unit-2,h)
   ctx.fillStyle=colors[i]
-  ctx.font='bold 20px Arial'
-  ctx.textAlign='center'
-  ctx.fillText(labels[i],(i+.5)*unit,h*.94)
+  ctx.fillRect(i*unit+12,h*.92,unit-24,5)
  }
  ctx.fillStyle='#fff'
  ctx.fillRect(0,line-2,w,4)
  for(const n of notes){
   if(n.done)continue
-  if(now-n.time>Math.min(250,beat*.42)){
+  if(now-n.time>Math.min(300,beat*.45)){
    n.done=true
    miss()
    if(!playing)return
    continue
   }
-  const y=line+(now-n.time)*line/1500
+  const y=tileY(n,now,line)
   if(y< -60)break
+  ctx.shadowColor=colors[n.lane]
+  ctx.shadowBlur=12
   ctx.fillStyle=colors[n.lane]
   ctx.beginPath()
   ctx.roundRect(n.lane*unit+5,y-27,unit-10,54,12)
   ctx.fill()
+  ctx.shadowBlur=0
  }
  if(notes.every(n=>n.done)){finish();return}
  frame=requestAnimationFrame(draw)
 }
 canvas.onpointerdown=e=>{
  e.preventDefault()
- press(Math.min(3,Math.floor(e.offsetX*4/canvas.clientWidth)))
+ const rect=canvas.getBoundingClientRect()
+ const lane=Math.min(3,Math.floor((e.clientX-rect.left)*4/rect.width))
+ press(lane,e.clientY-rect.top)
 }
-addEventListener('keydown',e=>{
- const lane=labels.indexOf(e.key.toUpperCase())
- if(lane>=0&&!e.repeat)press(lane)
-})
 el('slow').onclick=()=>begin(80)
 el('fast').onclick=()=>begin(120)
 el('pause').onclick=pause
