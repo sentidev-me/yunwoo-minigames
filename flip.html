@@ -21,7 +21,7 @@ p{line-height:1.7;word-break:keep-all}
 <canvas id="world"></canvas>
 <div id="panel">
 <h1 id="title">스카이 플립</h1>
-<p id="info">길게 눌러 가속하세요.<br>공중에서는 누르면 회전하고 떼면 멈춰요.<br>바퀴부터 착지하면 성공!</p>
+<p id="info">길게 눌러 가속하세요.<br>공중에서 누르면 회전해요.<br>착지 직전에는 차가 자동으로 수평을 맞춰요.</p>
 <button id="start">출발</button>
 </div>
 <header><a href="games.html?v=7">← 게임방</a><span id="score">0점</span><button id="pause">일시정지</button></header>
@@ -42,6 +42,7 @@ function resize(){
 }
 resize()
 addEventListener('resize',resize)
+let landing=false
 let mode='ready',held=false,pointer=null,x=0,y=0,v=0,vy=0,angle=0,air=false,spin=0,score=0,bonus=0,coins=0,best=0,clock=0,until=0
 const taken=new Set()
 try{best=Number(localStorage.getItem('yunwoo.flip'))||0}catch{}
@@ -61,7 +62,7 @@ function slope(pos){
 }
 function reset(){
  x=y=v=vy=angle=spin=score=bonus=coins=clock=until=0
- air=held=false
+ air=held=landing=false
  taken.clear()
  el('score').textContent='0점'
 }
@@ -112,26 +113,40 @@ function update(dt){
  clock+=dt
  if(clock>until)el('bonus').textContent=''
 
- if(!air)v=Math.max(0,Math.min(17,v+(held?13:-5)*dt))
+ if(!air){
+  v=Math.max(0,Math.min(17,v+(held?13:-5)*dt))
+  const ramp=x%32
+  if(ramp>=8 && ramp<15)v=Math.max(v,Math.min(17,10+ramp-8))
+ }
  x+=v*dt
  const ground=course(x)
  if(!air&&ground===null){
   air=true
-  vy=v*Math.tan(angle)
+  vy=v*Math.tan(slope(Math.floor(x/32)*32+14.95))
+  landing=false
   spin=0
  }
  if(air){
   vy-=19*dt
   y+=vy*dt
-  if(held){angle+=dt*9.5;spin+=dt*9.5}
+  const ahead=course(x+v*.22)
+  if(vy<0 && ahead!==null && y+vy*.22-9.5*.22**2<=ahead)landing=true
+  if(landing){
+   const target=slope(x+v*.22)
+   const delta=Math.atan2(Math.sin(target-angle),Math.cos(target-angle))
+   angle+=delta*Math.min(1,dt*18)
+  }else if(held){
+   angle+=dt*9.5
+   spin+=dt*9.5
+  }
   if(ground!==null&&y<=ground){
    const tilt=slope(x)
-   if(Math.abs(Math.atan2(Math.sin(angle-tilt),Math.cos(angle-tilt)))>1.05)return stop('crash')
-   const flips=Math.floor((spin+.8)/tau)
+
+   const flips=Math.floor((spin+.35)/tau)
    if(flips){bonus+=flips*100;message(flips+'회 회전! +'+flips*100)}
    y=ground
    angle=tilt
-   air=false
+   air=landing=false
   }else if(y< -4)return stop('fall')
  }else{
   y=ground
@@ -147,7 +162,7 @@ function update(dt){
  }
  score=Math.floor(x)+bonus
  el('score').textContent=score+'점'
- el('hint').textContent=air?'누르면 회전 · 떼면 멈춤':'길게 눌러 가속'
+ el('hint').textContent=landing?'자동 착지 중':air?'누르면 회전 · 떼면 멈춤':'길게 눌러 가속'
 }
 function draw(){
  const sky=ctx.createLinearGradient(0,0,0,height)
