@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>스카이 플립</title>
+<style>
+*{box-sizing:border-box;user-select:none;touch-action:none}
+body{margin:0;background:#181331;color:white;font:bold 16px Arial,sans-serif;overflow:hidden}
+canvas{display:block;width:100vw;height:100dvh}
+header{position:fixed;top:12px;left:12px;right:12px;display:flex;gap:8px;justify-content:space-between;align-items:center}
+button,a{border:0;border-radius:14px;padding:12px;background:#141132ce;color:white;font:bold 15px Arial;text-decoration:none;cursor:pointer}
+#score{font-size:24px}
+#panel{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#100d2a7a;padding:24px}
+#panel[hidden]{display:none}
+h1{font-size:clamp(32px,9vw,58px);margin:0;color:#fff1af;text-shadow:0 4px #96396a}
+p{line-height:1.7;word-break:keep-all}
+#start{background:#ffdd58;color:#2f1634;padding:16px;font-size:19px}
+#hint{position:fixed;bottom:24px;width:100%;text-align:center;pointer-events:none;text-shadow:0 2px 4px #000}
+#bonus{position:fixed;top:20%;width:100%;text-align:center;pointer-events:none;color:#ffec88;font-size:24px}
+</style>
+<canvas id="world"></canvas>
+<div id="panel">
+<h1 id="title">스카이 플립</h1>
+<p id="info">길게 눌러 가속하세요.<br>공중에서는 누르면 회전하고 떼면 멈춰요.<br>바퀴부터 착지하면 성공!</p>
+<button id="start">출발</button>
+</div>
+<header><a href="games.html?v=7">← 게임방</a><span id="score">0점</span><button id="pause">일시정지</button></header>
+<div id="bonus"></div><div id="hint" hidden>길게 눌러 가속</div>
+<script>
+const el=id=>document.getElementById(id)
+const canvas=el('world'),ctx=canvas.getContext('2d')
+const tau=2*Math.PI
+let width,height,scale
+function resize(){
+ width=innerWidth
+ height=innerHeight
+ scale=Math.min(width/26,height/18)
+ const ratio=Math.min(2,devicePixelRatio)
+ canvas.width=width*ratio
+ canvas.height=height*ratio
+ ctx.setTransform(ratio,0,0,ratio,0,0)
+}
+resize()
+addEventListener('resize',resize)
+let mode='ready',held=false,pointer=null,x=0,y=0,v=0,vy=0,angle=0,air=false,spin=0,score=0,bonus=0,coins=0,best=0,clock=0,until=0
+const taken=new Set()
+try{best=Number(localStorage.getItem('yunwoo.flip'))||0}catch{}
+function course(pos){
+ const section=Math.floor(pos/32)
+ const u=pos-section*32
+ const rise=2.1+Math.sin(section*1.8)*.7
+ if(u<8)return 0
+ if(u<15)return rise*((u-8)/7)**2
+ if(u<21)return null
+ if(u<27)return (27-u)*.28
+ return 0
+}
+function slope(pos){
+ const a=course(pos-.04),b=course(pos+.04)
+ return Math.atan(((b??course(pos))-(a??course(pos)))/.08)
+}
+function reset(){
+ x=y=v=vy=angle=spin=score=bonus=coins=clock=until=0
+ air=held=false
+ taken.clear()
+ el('score').textContent='0점'
+}
+function start(){
+ if(mode!=='paused')reset()
+ mode='play'
+ el('panel').hidden=true
+ el('hint').hidden=false
+ el('pause').hidden=false
+}
+function stop(reason){
+ mode=reason
+ held=false
+ pointer=null
+ el('panel').hidden=false
+ el('hint').hidden=el('pause').hidden=true
+ el('bonus').textContent=''
+ if(reason==='paused'){
+  el('title').textContent='잠시 쉬는 중'
+  el('info').textContent=score+'점'
+  el('start').textContent='계속 달리기'
+ }else{
+  best=Math.max(score,best)
+  try{localStorage.setItem('yunwoo.flip',best)}catch{}
+  el('title').textContent=reason==='fall'?'아슬아슬했어요!':'착지 실패!'
+  el('info').textContent=score+'점 · 보석 '+coins+'개 · 최고 '+best+'점'
+  el('start').textContent='다시 도전'
+ }
+}
+el('start').onclick=start
+el('pause').onclick=()=>{if(mode==='play')stop('paused')}
+canvas.onpointerdown=e=>{
+ if(mode!=='play'||pointer!==null)return
+ pointer=e.pointerId
+ canvas.setPointerCapture(pointer)
+ held=true
+}
+canvas.onlostpointercapture=e=>{if(e.pointerId===pointer){held=false;pointer=null}}
+addEventListener('keydown',e=>{if(e.code==='Space'&&mode==='play'){e.preventDefault();held=true}})
+addEventListener('keyup',e=>{if(e.code==='Space')held=false})
+addEventListener('blur',()=>{if(mode==='play')stop('paused')})
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play')stop('paused')})
+function message(text){
+ el('bonus').textContent=text
+ until=clock+1
+}
+function update(dt){
+ clock+=dt
+ if(clock>until)el('bonus').textContent=''
+
+ if(!air)v=Math.max(0,Math.min(17,v+(held?13:-5)*dt))
+ x+=v*dt
+ const ground=course(x)
+ if(!air&&ground===null){
+  air=true
+  vy=v*Math.tan(angle)
+  spin=0
+ }
+ if(air){
+  vy-=19*dt
+  y+=vy*dt
+  if(held){angle+=dt*9.5;spin+=dt*9.5}
+  if(ground!==null&&y<=ground){
+   const tilt=slope(x)
+   if(Math.abs(Math.atan2(Math.sin(angle-tilt),Math.cos(angle-tilt)))>1.05)return stop('crash')
+   const flips=Math.floor((spin+.8)/tau)
+   if(flips){bonus+=flips*100;message(flips+'회 회전! +'+flips*100)}
+   y=ground
+   angle=tilt
+   air=false
+  }else if(y< -4)return stop('fall')
+ }else{
+  y=ground
+  angle=slope(x)
+ }
+ const section=Math.floor(x/32)
+ const jewel=section*32+18
+ if(!taken.has(section)&&Math.abs(x-jewel)<1.2&&Math.abs(y-4.5)<2.1){
+  taken.add(section)
+  coins++
+  bonus+=20
+  message('◆ +20')
+ }
+ score=Math.floor(x)+bonus
+ el('score').textContent=score+'점'
+ el('hint').textContent=air?'누르면 회전 · 떼면 멈춤':'길게 눌러 가속'
+}
+function draw(){
+ const sky=ctx.createLinearGradient(0,0,0,height)
+ sky.addColorStop(0,'#161442')
+ sky.addColorStop(.58,'#783b90')
+ sky.addColorStop(1,'#fb8091')
+ ctx.fillStyle=sky
+ ctx.fillRect(0,0,width,height)
+ const origin=width*.26
+ const floor=height*.71+Math.max(0,y-2)*scale*.65
+ const px=pos=>origin+(pos-x)*scale
+ const py=pos=>floor-pos*scale
+ ctx.fillStyle='#ffda8a'
+ ctx.beginPath()
+ ctx.arc(width*.74,height*.32,Math.min(width,height)*.13,0,tau)
+ ctx.fill()
+ for(let layer=0;layer<2;layer++){
+  ctx.fillStyle=layer?'#341e58':'#593374'
+  ctx.beginPath()
+  ctx.moveTo(0,height)
+  for(let i=0;i<=width+10;i+=10){
+   const z=i/width*8+x*.025*(layer+1)
+   ctx.lineTo(i,height*(.57+layer*.08)+Math.sin(z)*height*.06+Math.sin(z*2.4)*height*.025)
+  }
+  ctx.lineTo(width,height)
+  ctx.fill()
+ }
+ const first=Math.floor((x-origin/scale)/32)
+ for(let section=first;section<=first+2;section++){
+  const offset=section*32
+  for(const [a,b] of [[0,15],[21,32]]){
+   ctx.beginPath()
+   for(let n=0;n<=(b-a)*10;n++){
+    const pos=offset+a+n/10
+    const h=course(pos)??course(pos-.001)
+    if(n===0)ctx.moveTo(px(pos),py(h))
+    else ctx.lineTo(px(pos),py(h))
+   }
+   ctx.strokeStyle='#70f7ec'
+   ctx.lineWidth=4
+   ctx.stroke()
+   ctx.lineTo(px(offset+b),height)
+   ctx.lineTo(px(offset+a),height)
+   ctx.fillStyle='#171633'
+   ctx.fill()
+  }
+  if(!taken.has(section)){
+   ctx.save()
+   ctx.translate(px(offset+18),py(4.5))
+   ctx.rotate(Math.PI/4)
+   ctx.fillStyle='#ffdd58'
+   ctx.fillRect(-7,-7,14,14)
+   ctx.restore()
+  }
+ }
+ ctx.save()
+ ctx.translate(origin,py(y)-scale*.52)
+ ctx.rotate(-angle)
+ ctx.scale(scale,scale)
+ if(held&&!air){
+  ctx.fillStyle='#ffdc6e'
+  ctx.beginPath()
+  ctx.moveTo(-1,0);ctx.lineTo(-1.9,0);ctx.lineTo(-1,.22);ctx.fill()
+ }
+ ctx.fillStyle='#ff5579'
+ ctx.fillRect(-1,-.25,2,.49)
+ ctx.fillStyle='#a7f5ff'
+ ctx.beginPath()
+ ctx.moveTo(-.65,-.25);ctx.lineTo(-.32,-.65);ctx.lineTo(.35,-.65);ctx.lineTo(.7,-.25);ctx.fill()
+ for(const side of [-1,1]){
+  ctx.fillStyle='#17142a'
+  ctx.beginPath();ctx.arc(side*.65,.22,.3,0,tau);ctx.fill()
+  ctx.strokeStyle='#fff2c0';ctx.lineWidth=.09;ctx.stroke()
+ }
+ ctx.restore()
+}
+let last=performance.now()
+function frame(now){
+ const dt=Math.max(0,Math.min(.08,(now-last)/1000))
+ last=now
+ for(let i=0;i<6&&mode==='play';i++)update(dt/6)
+ draw()
+ requestAnimationFrame(frame)
+}
+el('pause').hidden=true
+requestAnimationFrame(frame)
+</script>
+</html>

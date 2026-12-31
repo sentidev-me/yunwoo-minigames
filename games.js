@@ -6,4 +6,5 @@ const games = [
   {title:'영어 학습', genre:'영어 학습', players:'1인', action:'시작', url:'english.html', description:'영어사전과 대화 연습, 20문제 만점에 도전하는 1,000단계 영어 공부!'},
   {title:'별빛 피아노', genre:'리듬', players:'1인', url:'piano.html', description:'빛나는 건반을 박자에 맞춰 누르고 64개의 음을 연주하세요.'},
   {title:'구름 점프', genre:'3D 점프맵', players:'1인', url:'jump.html', description:'움직이는 발판과 회전 막대를 넘고 보석을 모아 구름 정상에 도착하세요.'},
+  {title:'스카이 플립', genre:'스턴트 주행', players:'1인', url:'flip.html', description:'가속해서 날아오르고 공중에서 회전한 뒤 바퀴로 착지하세요.'},
 ]
