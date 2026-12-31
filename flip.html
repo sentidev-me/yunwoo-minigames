@@ -23,7 +23,7 @@ p{line-height:1.7;word-break:keep-all}
 <canvas id="world"></canvas>
 <div id="panel">
 <h1 id="title">스카이 플립</h1>
-<p id="info">길게 눌러 가속하세요.<br>360° 턴 버튼으로 한 바퀴 돌아요.<br>차가 많이 기울거나 뒤집힌 채 착지하면 게임 오버!</p>
+<p id="info">길게 눌러 가속하세요.<br>360° 턴 버튼으로 한 바퀴 돌아요.<br>뒤집힌 채 착지하면 게임 오버!</p>
 <button id="start">출발</button>
 </div>
 <header><a href="games.html?v=7">← 게임방</a><span id="score">0점</span><button id="pause">일시정지</button></header>
@@ -97,7 +97,7 @@ function stop(reason){
  }else{
   best=Math.max(score,best)
   try{localStorage.setItem('yunwoo.flip',best)}catch{}
-  el('title').textContent=reason==='fall'?'게임 오버! 추락했어요.':reason==='tilted'?'게임 오버! 착지 각도가 너무 커요.':'게임 오버! 차가 뒤집혔어요.'
+  el('title').textContent=reason==='fall'?'게임 오버! 추락했어요.':'게임 오버! 차가 뒤집혔어요.'
   el('info').textContent=score+'점 · 보석 '+coins+'개 · 최고 '+best+'점'
   el('start').textContent='다시 도전'
  }
@@ -125,13 +125,13 @@ function message(text){
  until=clock+1
 }
 function driveLoop(dt){
- if(!held && loop.angle>=Math.PI/2 && loop.angle<=Math.PI*1.5)return stop("crash")
+
  const speed=held?19:14
  loop.angle=Math.min(tau,loop.angle+speed*dt/radius)
  angle=loop.angle
  x=loop.center+radius*Math.sin(angle)
  y=radius*(1-Math.cos(angle))
- el('hint').textContent='계속 눌러요! 루프 '+Math.round(angle*180/Math.PI)+'°'
+ el('hint').textContent='360° 루프 · '+Math.round(angle*180/Math.PI)+'°'
  if(angle>=tau){
   x=loop.center+.01
   y=angle=0
@@ -189,15 +189,11 @@ function update(dt){
   }
   if(ground!==null&&y<=ground){
    const tilt=slope(x)
-   const lean=Math.abs(Math.atan2(Math.sin(angle-tilt),Math.cos(angle-tilt)))
-   if(lean>50*Math.PI/180){
-    y=ground
-    return stop(lean>=Math.PI/2?"crash":"tilted")
-   }
+   y=ground
+   if(Math.cos(angle)<0)return stop("crash")
 
    const flips=Math.floor((spin+.35)/tau)
    if(flips){bonus+=flips*100;message('360° 턴 × '+flips+'  +'+flips*100)}
-   y=ground
    angle=tilt
    air=landing=false
    turnLeft=0
@@ -217,7 +213,7 @@ function update(dt){
  score=Math.floor(x)+bonus
  el('score').textContent=score+'점'
  el('turn').classList.toggle('active',queued||turnLeft>0)
- el('hint').textContent=isLoop(section)&&x%32<16?'루프에서는 계속 누르세요':queued?'다음 점프에 360° 턴':air&&turnLeft>0?'360° 턴 · 착지 준비':air?'바퀴가 아래일 때 손을 떼세요':'길게 눌러 가속'
+ el('hint').textContent=isLoop(section)&&x%32<16?'루프에서는 눌러서 가속':queued?'다음 점프에 360° 턴':air&&turnLeft>0?'360° 턴 · 착지 준비':air?'바퀴가 아래일 때 손을 떼세요':'길게 눌러 가속'
 }
 function draw(){
  const sky=ctx.createLinearGradient(0,0,0,height)
