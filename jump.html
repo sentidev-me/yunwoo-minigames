@@ -100,7 +100,7 @@ function platform(x,y,z,w,d,kind='normal'){
  return p
 }
 const start=platform(0,0,0,6,6,'checkpoint')
-let depth=0
+let depth=0,height=0
 for(let id=2;id<1000;id++){
  const part=(id-1)%20
  const section=Math.floor((id-1)/20)
@@ -111,7 +111,7 @@ for(let id=2;id<1000;id++){
  const bridge=type===2 && part%3===0 && !checkpoint
  const kind=checkpoint?'checkpoint':spring?'spring':moving?'moving':bridge?'bridge':'normal'
  const x=checkpoint||moving||bridge?0:Math.sin(part*(type===4?1.7:.75))*2.2
- const y=type===3 && part>=10?3:Math.sin(part*Math.PI/20)*1.6
+ const y=height+=type===3 && part===10?3:.48
  depth+=type===3 && part===10?8:5
  const size=checkpoint?6:bridge?6:type===4?3.3:4
  const p=platform(x,y,-depth,size,size,kind)
@@ -120,13 +120,111 @@ for(let id=2;id<1000;id++){
   hazards.push({p,bar})
  }
 }
-const finish=platform(0,0,-depth-5,7,6,'finish')
+const finish=platform(0,height+.48,-depth-5,7,6,'finish')
 for(const x of [-2.5,2.5])block(finish.mesh,x,2,0,.5,4,.5,0xffd438)
 block(finish.mesh,0,4,0,5.5,.6,.5,0xffd438)
 for(let i=0;i<7;i++){
  const hoop=new THREE.Mesh(new THREE.TorusGeometry(5+i*.32,.18,8,48,Math.PI),new THREE.MeshBasicMaterial({color:[0xff647c,0xff9739,0xffdf45,0x61dc97,0x50bafe,0x8865ff,0xee80ff][i]}))
- hoop.position.set(0,0,finish.z-6)
+ hoop.position.set(0,finish.y,finish.z-6)
  scene.add(hoop)
+}
+const rides=Array.from({length:100},(_,i)=>{
+ const base=platforms[i*10]
+ const points=[]
+ for(let n=0;n<40;n++){
+  const angle=n*Math.PI/20
+  points.push(new THREE.Vector3(
+   Math.cos(angle)*3.7,
+   2.6+Math.sin(angle*(2+i%3))*1.9+Math.cos(angle)*.9,
+   Math.sin(angle)*12
+  ))
+ }
+ return {base,track:new THREE.CatmullRomCurve3(points,true),color:palette[i%5],index:i}
+})
+const park=new THREE.Group()
+scene.add(park)
+const wheel=new THREE.Group()
+park.add(wheel)
+wheel.position.set(-9,5,-21)
+const rim=new THREE.Mesh(new THREE.TorusGeometry(4,.13,8,40),new THREE.MeshStandardMaterial({color:0xffdb43}))
+wheel.add(rim)
+const cabins=[]
+for(let i=0;i<8;i++){
+ const a=i*Math.PI/4
+ const spoke=block(wheel,Math.cos(a)*2,Math.sin(a)*2,0,4,.12,.12,0xfdf9ff)
+ spoke.rotation.z=a
+ cabins.push(block(wheel,Math.cos(a)*4,Math.sin(a)*4,0,1,.8,.9,palette[i%5]))
+}
+for(const side of [-1,1]){
+ const leg=block(park,-9+side*1.2,2.3,-21,.32,5,.32,0xffffff)
+ leg.rotation.z=side*.48
+}
+const carousel=new THREE.Group()
+park.add(carousel)
+carousel.position.set(-6.4,0,-10)
+function roundPart(parent,top,bottom,h,y,color){
+ const shape=new THREE.Mesh(new THREE.CylinderGeometry(top,bottom,h,12),new THREE.MeshStandardMaterial({color}))
+ shape.position.y=y
+ parent.add(shape)
+}
+roundPart(carousel,3,3,.5,0,0xffc33b)
+roundPart(carousel,.25,.25,3,1.5,0xffffff)
+roundPart(carousel,0,3.2,1.6,3.8,0xff4777)
+for(let i=0;i<6;i++){
+ const a=i*Math.PI/3,x=2.2*Math.cos(a),z=2.2*Math.sin(a)
+ block(carousel,x,1.65,z,.12,2.8,.12,0xffdf78)
+ block(carousel,x,1,z,.8,.65,1.1,palette[i%5])
+}
+const activeRides=new Map()
+function buildRide(ride){
+ const group=new THREE.Group()
+ group.position.set(-10,ride.base.y,ride.base.z-23)
+ scene.add(group)
+ const rail=new THREE.Mesh(new THREE.TubeGeometry(ride.track,100,.16,6,true),new THREE.MeshStandardMaterial({color:ride.color}))
+ group.add(rail)
+ for(let i=0;i<10;i++){
+  const point=ride.track.getPointAt(i/10)
+  block(group,point.x,point.y/2-1,point.z,.22,point.y+2,.22,0xffffff)
+ }
+ const train=[]
+ for(let i=0;i<4;i++){
+  const car=block(group,0,0,0,1,.65,1.55,i?0xffd536:0xff355a)
+  train.push(car)
+ }
+ activeRides.set(ride,{group,train})
+}
+function updatePark(z){
+ const visible=rides.filter(ride=>Math.abs(ride.base.z-23-z)<75)
+ for(const [ride,{group}] of activeRides){
+  if(visible.includes(ride))continue
+  scene.remove(group)
+  group.traverse(mesh=>{
+   if(mesh.isMesh){
+    if(mesh.geometry!==cube)mesh.geometry.dispose()
+    mesh.material.dispose()
+   }
+  })
+  activeRides.delete(ride)
+ }
+ for(const ride of visible)if(!activeRides.has(ride))buildRide(ride)
+
+}
+function animatePark(){
+ const pos=player.position
+ const base=platforms[currentId-1]
+ park.position.set(0,Math.max(base.y,pos.y-3)-1,pos.z)
+ wheel.rotation.z=elapsed*.35
+ for(const cabin of cabins)cabin.rotation.z=-wheel.rotation.z
+ carousel.rotation.y=elapsed*.85
+ for(const [ride,{train}] of activeRides){
+  train.forEach((car,i)=>{
+   const t=(elapsed*.11+ride.index*.13+i*.024)%1
+   car.position.copy(ride.track.getPointAt(t))
+   car.position.y+=.4
+   const direction=ride.track.getTangentAt(t)
+   car.rotation.y=Math.atan2(direction.x,direction.z)
+  })
+ }
 }
 const clouds=[]
 for(let i=0;i<36;i++){
@@ -309,7 +407,11 @@ function refreshCourse(){
  })
  nearbyGems=crystals.filter(j=>j.parent.visible)
  nearbyBars=hazards.filter(({p})=>p.mesh.visible)
- clouds.forEach((cloud,i)=>cloud.position.z=z+10-(i*11%120))
+ updatePark(z)
+ clouds.forEach((cloud,i)=>{
+  cloud.position.z=z+10-(i*11%120)
+  cloud.position.y=player.position.y-6-i%8
+ })
 }
 try{
  const data=JSON.parse(localStorage.getItem(savedKey))
@@ -324,13 +426,14 @@ respawn()
 notice('점프를 두 번 눌러 더블 점프!')
 let previous=performance.now()
 function animate(now){
- const dt=Math.min(.08,(now-previous)/1000)
+ const dt=Math.max(0,Math.min(.08,(now-previous)/1000))
  previous=now
  refreshCourse()
  if(!won)for(let i=0;i<5;i++)step(dt/5)
  const pos=player.position
+ animatePark()
  camera.position.set(pos.x,Math.max(pos.y,checkpoint.y)+5.6,pos.z+8.5)
- camera.lookAt(pos.x,pos.y+1.2,pos.z-3.8)
+ camera.lookAt(pos.x-2.5,pos.y+1.3,pos.z-4.5)
  renderer.render(scene,camera)
  requestAnimationFrame(animate)
 }
