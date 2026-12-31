@@ -15,7 +15,12 @@ button,a,output{background:#17264be6;color:white;border:0;border-radius:16px;pad
 #pad{position:relative}
 #stick{position:absolute;inset:30px;border-radius:50%;background:#ffffffdc}
 #jump{width:90px;height:90px;background:#fa4677;font-size:21px;box-shadow:0 5px #af224b}
-#message{position:fixed;top:16%;left:50%;transform:translateX(-50%);background:#17264bcc;padding:12px 18px;border-radius:20px;text-align:center;pointer-events:none;white-space:nowrap}
+#rideMenu{position:fixed;left:12px;top:66px;display:grid;gap:6px}
+#rideMenu button{font-size:14px;padding:10px 12px;background:#47226ee8}
+#rideMenu button:disabled{opacity:.5}
+#exitRide{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#ffdb55;color:#19234b;padding:16px 32px}
+#rideMenu[hidden],#exitRide[hidden],footer[hidden]{display:none}
+#message{position:fixed;top:32%;left:50%;transform:translateX(-50%);background:#17264bcc;padding:12px 18px;border-radius:20px;text-align:center;pointer-events:none;white-space:nowrap}
 #message:empty{display:none}
 #result{position:fixed;inset:0;background:#182c59b8;display:grid;place-content:center;text-align:center}
 #result[hidden]{display:none}
@@ -24,6 +29,12 @@ button,a,output{background:#17264be6;color:white;border:0;border-radius:16px;pad
 </style>
 <header><a href="games.html?v=6">← 게임방</a><output id="stage"></output><output id="gems"></output><button id="reset">복귀</button></header>
 <div id="message"></div>
+<div id="rideMenu">
+ <button id="coaster">🎢 롤러코스터</button>
+ <button id="ferris">🎡 대관람차</button>
+ <button id="merry">🎠 회전목마</button>
+</div>
+<button id="exitRide" hidden>내리기</button>
 <footer><div id="pad" aria-label="이동"><div id="stick"></div></div><button id="jump">점프</button></footer>
 <div id="result" hidden><h1>구름 정상 도착!</h1><p id="stats"></p><button id="again">다시 도전</button></div>
 <script src="three.min.js"></script>
@@ -159,6 +170,7 @@ for(const side of [-1,1]){
  const leg=block(park,-9+side*1.2,2.3,-21,.32,5,.32,0xffffff)
  leg.rotation.z=side*.48
 }
+const horses=[]
 const carousel=new THREE.Group()
 park.add(carousel)
 carousel.position.set(-6.4,0,-10)
@@ -173,7 +185,7 @@ roundPart(carousel,0,3.2,1.6,3.8,0xff4777)
 for(let i=0;i<6;i++){
  const a=i*Math.PI/3,x=2.2*Math.cos(a),z=2.2*Math.sin(a)
  block(carousel,x,1.65,z,.12,2.8,.12,0xffdf78)
- block(carousel,x,1,z,.8,.65,1.1,palette[i%5])
+ horses.push(block(carousel,x,1,z,.8,.65,1.1,palette[i%5]))
 }
 const activeRides=new Map()
 function buildRide(ride){
@@ -212,7 +224,7 @@ function updatePark(z){
 function animatePark(){
  const pos=player.position
  const base=platforms[currentId-1]
- park.position.set(0,Math.max(base.y,pos.y-3)-1,pos.z)
+ if(!riding)park.position.set(0,Math.max(base.y,pos.y-3)-1,pos.z)
  wheel.rotation.z=elapsed*.35
  for(const cabin of cabins)cabin.rotation.z=-wheel.rotation.z
  carousel.rotation.y=elapsed*.85
@@ -270,13 +282,71 @@ function restart(){
  save()
  el('result').hidden=true
  respawn()
- notice('점프를 두 번 눌러 더블 점프!')
+ notice('놀이기구를 눌러 타 보세요!')
 }
-function jump(){jumpQueued=.15}
+let riding=null
+const controls=document.querySelector('footer')
+function board(id,ride){
+ if(riding||won||!ground)return
+ const seat=id==='ferris'?cabins[0]:id==='merry'?horses[0]:activeRides.get(ride)?.train[0]
+ if(!seat)return
+ riding={id,seat,position:player.position.clone(),rotation:player.rotation.y,platform:ground,offset:player.position.x-ground.mesh.position.x}
+ clearMove()
+ keys.clear()
+ jumpQueued=0
+ controls.hidden=el('rideMenu').hidden=el('reset').hidden=true
+ el('exitRide').hidden=false
+ notice(id==='coaster'?(ride.index+1)+'번 롤러코스터 출발!':el(id).textContent+' 탑승!')
+}
+function leaveRide(){
+ if(!riding)return
+ const {position,rotation,platform,offset}=riding
+ riding=null
+ player.position.copy(position)
+ player.position.x=platform.mesh.position.x+offset
+ player.rotation.y=rotation
+ ground=platform
+ controls.hidden=el('rideMenu').hidden=el('reset').hidden=false
+ el('exitRide').hidden=true
+ keys.clear()
+ clearMove()
+ notice('발판으로 돌아왔어요!')
+}
+el('exitRide').onclick=leaveRide
+el('ferris').onclick=()=>board('ferris')
+el('merry').onclick=()=>board('merry')
+el('coaster').onclick=()=>{
+ const nearest=[...activeRides.keys()].sort((a,b)=>Math.abs(a.base.z-23-player.position.z)-Math.abs(b.base.z-23-player.position.z))[0]
+ board('coaster',nearest)
+}
+const ray=new THREE.Raycaster()
+renderer.domElement.onpointerdown=e=>{
+ if(riding||!ground||won)return
+ ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera)
+ const targets=[wheel,carousel,...Array.from(activeRides.values(),r=>r.group)]
+ let obj=ray.intersectObjects(targets,true)[0]?.object
+ while(obj && !targets.includes(obj))obj=obj.parent
+ if(obj===wheel)board('ferris')
+ if(obj===carousel)board('merry')
+ for(const [ride,{group}] of activeRides)if(obj===group)board('coaster',ride)
+}
+function followSeat(){
+ const {seat,id}=riding
+ const pos=player.position
+ seat.getWorldPosition(pos)
+ pos.y+=.42
+ const angle=id==='coaster'?seat.rotation.y+Math.PI: id==='merry'?carousel.rotation.y+Math.PI:0
+ player.rotation.y=angle
+ const distance=id==='merry'?5:6
+ camera.position.set(pos.x+Math.sin(angle)*distance,pos.y+(id==='merry'?1.9:3.1),pos.z+Math.cos(angle)*distance)
+ camera.lookAt(pos.x,pos.y+1.2,pos.z)
+}
+function jump(){if(!riding)jumpQueued=.15}
 el('jump').onpointerdown=jump
 el('reset').onclick=respawn
 el('again').onclick=restart
 addEventListener('keydown',e=>{
+ if(e.code==='Escape'&&riding)leaveRide()
  if(e.code==='Space'&&!e.repeat)jump()
  keys.add(e.code)
 })
@@ -423,17 +493,27 @@ try{
  }
 }catch{}
 respawn()
-notice('점프를 두 번 눌러 더블 점프!')
+notice('놀이기구를 눌러 타 보세요!')
 let previous=performance.now()
 function animate(now){
  const dt=Math.max(0,Math.min(.08,(now-previous)/1000))
  previous=now
- refreshCourse()
- if(!won)for(let i=0;i<5;i++)step(dt/5)
+ if(riding){
+  elapsed+=dt
+  if(elapsed>noticeUntil)el("message").textContent=""
+ }
+ else {
+  refreshCourse()
+  if(!won)for(let i=0;i<5;i++)step(dt/5)
+  for(const button of el("rideMenu").children)button.disabled=!ground
+ }
  const pos=player.position
  animatePark()
+ if(riding)followSeat()
+ else {
  camera.position.set(pos.x,Math.max(pos.y,checkpoint.y)+5.6,pos.z+8.5)
  camera.lookAt(pos.x-2.5,pos.y+1.3,pos.z-4.5)
+ }
  renderer.render(scene,camera)
  requestAnimationFrame(animate)
 }
