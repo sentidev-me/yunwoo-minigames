@@ -9,7 +9,7 @@ a{color:#66f5df}h1{font-size:26px}
 button{font:bold 17px Arial;color:white;background:#272e50;border:2px solid transparent;border-radius:15px;padding:16px;cursor:pointer;touch-action:manipulation}
 button:enabled:hover,button:focus-visible{border-color:#66f5df}
 button:disabled{opacity:1}
-nav,#choices{display:grid;gap:10px}nav{grid-template-columns:1fr 1fr}
+nav,#choices{display:grid;gap:10px}nav{grid-template-columns:repeat(3,1fr)}
 .selected,#next,.correct{background:#66f5df;color:#090b18}
 .wrong{background:#ff93bd;color:#090b18}
 section{text-align:center;background:#171b33;border-radius:22px;padding:20px;margin:18px 0}
@@ -18,34 +18,60 @@ section{text-align:center;background:#171b33;border-radius:22px;padding:20px;mar
 #next{width:100%}
 #feedback{min-height:2em;line-height:1.5}
 progress{width:100%;accent-color:#66f5df}
+nav button{padding:13px 3px;font-size:15px}
+#choices button{line-height:1.4}
+#scene{color:#66f5df;margin-bottom:10px}
+#reply{margin:0 auto 15px;display:block}
+#reply[hidden]{display:none}
 </style>
 <a href="games.html">← 게임 목록</a>
 <h1>윤우의 영어 퀴즈</h1>
-<nav><button id="words">단어</button><button id="phrases">생활 영어</button></nav>
+<nav><button id="words">단어</button><button id="phrases">문장</button><button id="talk">대화하기</button></nav>
 <section>
-<div id="score"></div>
+<div id="scene"></div><div id="score"></div>
 <progress id="bar" aria-label="푼 문제"></progress>
 <h2 id="word" lang="en"></h2>
 <button id="listen">🔊 발음 듣기</button>
 </section>
 <div id="choices"></div>
 <p id="feedback" role="status"></p>
+<button id="reply" hidden>🔊 내 대사 듣기</button>
 <button id="next" hidden></button>
 <script>
 const lessons = {
  words: [
-  ['apple','사과'],['bread','빵'],['water','물'],['milk','우유'],
-  ['rabbit','토끼'],['turtle','거북이'],['bird','새'],['fish','물고기'],
-  ['school','학교'],['pencil','연필'],['book','책'],['desk','책상'],
-  ['sun','태양'],['moon','달'],['cloud','구름'],['rain','비']
+  ['improve','향상시키다'],['suggest','제안하다'],['prepare','준비하다'],['explain','설명하다'],
+  ['borrow','빌리다'],['lend','빌려주다'],['choose','선택하다'],['protect','보호하다'],
+  ['environment','환경'],['experience','경험'],['opinion','의견'],['habit','습관'],
+  ['confident','자신감 있는'],['necessary','필요한'],['similar','비슷한'],['curious','궁금해하는']
  ],
  phrases: [
-  ['Good morning!','좋은 아침이야!'],['See you tomorrow.','내일 보자.'],
-  ['How are you?','잘 지내?'],['Nice to meet you.','만나서 반가워.'],
-  ['Thank you.','고마워.'],['I am sorry.','미안해.'],
-  ['I am hungry.','배가 고파.'],['I am thirsty.','목이 말라.'],
-  ['Let’s play!','같이 놀자!'],['Can you help me?','나를 도와줄래?'],
-  ['What time is it?','지금 몇 시야?'],['Where is my bag?','내 가방은 어디에 있어?']
+  ['I have never been to Jeju.','나는 제주도에 가 본 적이 없어.'],
+  ['She is taller than her brother.','그녀는 남동생보다 키가 커.'],
+  ['If it rains, we will stay home.','비가 오면 우리는 집에 있을 거야.'],
+  ['I was reading when you called.','네가 전화했을 때 나는 책을 읽고 있었어.'],
+  ['This book was written by a student.','이 책은 학생이 썼어.'],
+  ['You should get some rest.','너는 좀 쉬는 게 좋겠어.'],
+  ['I want to learn how to cook.','나는 요리하는 법을 배우고 싶어.'],
+  ['We have lived here for three years.','우리는 여기서 3년 동안 살았어.'],
+  ['Could you tell me where the station is?','역이 어디에 있는지 알려 줄래?'],
+  ['He enjoys playing basketball.','그는 농구하는 것을 즐겨.'],
+  ['The movie was so funny that I cried.','영화가 너무 웃겨서 눈물이 났어.'],
+  ['I forgot to bring my homework.','숙제를 가져오는 걸 깜빡했어.']
+ ],
+ talk: [
+  ['Are you free this Saturday?', 'Yes, I am. Why?', '응, 시간 돼. 왜?', '주말 약속'],
+  ['How about going to the movies?', 'Sounds good! What time?', '좋아! 몇 시에?', '주말 약속'],
+  ['The movie starts at two. When should we meet?', 'How about one thirty?', '한 시 반은 어때?', '주말 약속'],
+  ['Great! Where should we meet?', 'Let’s meet at the entrance.', '입구에서 만나자.', '주말 약속'],
+  ['What are you looking for?', 'I’m looking for a science book.', '과학책을 찾고 있어요.', '도서관'],
+  ['Do you need it for a school project?', 'Yes, it’s for my science class.', '네, 과학 수업에 필요해요.', '도서관'],
+  ['Here’s a book about space. Is this okay?', 'Yes, thanks. Can I borrow it?', '네, 감사합니다. 빌려도 될까요?', '도서관'],
+  ['Sure. Please return it by Friday.', 'I’ll bring it back on Thursday.', '목요일에 돌려드릴게요.', '도서관'],
+  ['You look worried. What’s wrong?', 'I’m nervous about my presentation.', '발표 때문에 긴장돼.', '발표 준비'],
+  ['What’s your presentation about?', 'It’s about climate change.', '기후 변화에 관한 거야.', '발표 준비'],
+  ['Would you like to practice with me?', 'Yes, that would help a lot.', '응, 정말 도움이 될 거야.', '발표 준비'],
+  ['How about practicing after school?', 'Okay, see you after class!', '좋아, 수업 끝나고 보자!', '발표 준비']
  ]
 }
 const el = id => document.getElementById(id)
@@ -61,7 +87,7 @@ let mode, round, missed, index, correct
 function start(topic, review) {
  window.speechSynthesis?.cancel()
  mode=topic
- round=shuffle(review || lessons[mode]).slice(0,10)
+ round=mode=== "talk" ? [...(review || lessons.talk)] : shuffle(review || lessons[mode]).slice(0,10)
  missed=[]
  index=correct=0
  for(const name of Object.keys(lessons)) {
@@ -76,11 +102,14 @@ function updateScore() {
  el('score').textContent=round.length+'문제 중 '+index+'문제 완료 · 정답 '+correct+'개'
 }
 function show() {
+ window.speechSynthesis?.cancel()
  updateScore()
  el('choices').replaceChildren()
  el('next').hidden=true
  el('feedback').textContent=''
  el('listen').hidden=index===round.length
+ el('reply').hidden=true
+ el('scene').textContent=mode==='talk' && round[index] ? round[index][3]+' · 알맞은 답을 골라 말해 보세요' : ''
  if(index===round.length) {
   el('word').lang='ko'
   el('word').textContent=missed.length?'학습 완료!':'모두 맞혔어요!'
@@ -95,6 +124,7 @@ function show() {
  for(const item of shuffle([...options,question])) {
   const button=document.createElement('button')
   button.textContent=item[1]
+  if(mode==='talk') button.lang='en'
   button.onclick=()=>{
    for(const choice of el('choices').children) {
     choice.disabled=true
@@ -106,6 +136,11 @@ function show() {
     button.classList.add('wrong')
    }
    el('feedback').textContent=item===question?'정답이에요!':'정답은 “'+question[1]+'”예요.'
+   if(mode==='talk') {
+    el('feedback').textContent=(item===question?'정답! ':'이렇게 답해 보세요. ')+question[1]+' · '+question[2]
+    el('reply').hidden=false
+    el('reply').onclick=()=>speak(question[1])
+   }
    index++
    updateScore()
    el('next').textContent=index===round.length?'결과 보기':'다음 문제'
@@ -118,12 +153,13 @@ el('next').onclick=()=>{
  if(el('listen').hidden) start(mode,missed.length?missed:null)
  else show()
 }
-el('listen').onclick=()=>{
+el('listen').onclick=()=>speak(el('word').textContent)
+function speak(text) {
  if(!window.speechSynthesis) {
   el('feedback').textContent='이 브라우저에서는 발음 듣기를 지원하지 않아요.'
   return
  }
- const speech=new SpeechSynthesisUtterance(el('word').textContent)
+ const speech=new SpeechSynthesisUtterance(text)
  speech.lang='en-US'
  speech.rate=.85
  speech.onerror=event=>{
@@ -136,3 +172,4 @@ for(const topic of Object.keys(lessons)) el(topic).onclick=()=>start(topic)
 start('words')
 </script>
 </html>
+
