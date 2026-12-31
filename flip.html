@@ -48,8 +48,12 @@ let landing=false,queued=false,turnLeft=0
 let mode='ready',held=false,pointer=null,x=0,y=0,v=0,vy=0,angle=0,air=false,spin=0,score=0,bonus=0,coins=0,best=0,clock=0,until=0
 const taken=new Set()
 try{best=Number(localStorage.getItem('yunwoo.flip'))||0}catch{}
+const radius=5.2
+const isLoop=section=>section>=0 && section%3===1
+let loop=null
 function course(pos){
  const section=Math.floor(pos/32)
+ if(isLoop(section))return 0
  const u=pos-section*32
  const rise=2.1+Math.sin(section*1.8)*.7
  if(u<8)return 0
@@ -66,6 +70,7 @@ function reset(){
  x=y=v=vy=angle=spin=score=bonus=coins=clock=until=0
  air=held=landing=queued=false
  turnLeft=0
+ loop=null
  taken.clear()
  el('score').textContent='0점'
 }
@@ -92,13 +97,13 @@ function stop(reason){
  }else{
   best=Math.max(score,best)
   try{localStorage.setItem('yunwoo.flip',best)}catch{}
-  el('title').textContent=reason==='fall'?'아슬아슬했어요!':reason==='tilted'?'게임 오버! 착지 각도가 너무 커요.':'게임 오버! 차가 뒤집혔어요.'
+  el('title').textContent=reason==='fall'?'게임 오버! 추락했어요.':reason==='tilted'?'게임 오버! 착지 각도가 너무 커요.':'게임 오버! 차가 뒤집혔어요.'
   el('info').textContent=score+'점 · 보석 '+coins+'개 · 최고 '+best+'점'
   el('start').textContent='다시 도전'
  }
 }
 el('turn').onclick=()=>{
- if(mode!=='play'||turnLeft>0)return
+ if(mode!=='play'||turnLeft>0||loop)return
  if(air&&!landing){turnLeft=tau}
  else queued=!queued
 }
@@ -119,16 +124,46 @@ function message(text){
  el('bonus').textContent=text
  until=clock+1
 }
+function driveLoop(dt){
+ if(!held && loop.angle>=Math.PI/2 && loop.angle<=Math.PI*1.5)return stop("crash")
+ const speed=held?19:14
+ loop.angle=Math.min(tau,loop.angle+speed*dt/radius)
+ angle=loop.angle
+ x=loop.center+radius*Math.sin(angle)
+ y=radius*(1-Math.cos(angle))
+ el('hint').textContent='계속 눌러요! 루프 '+Math.round(angle*180/Math.PI)+'°'
+ if(angle>=tau){
+  x=loop.center+.01
+  y=angle=0
+  v=speed
+  loop=null
+  bonus+=150
+  message('루프 완주! +150')
+ }
+}
 function update(dt){
  clock+=dt
  if(clock>until)el('bonus').textContent=''
 
+ if(loop){
+  driveLoop(dt)
+  return
+ }
  if(!air){
   v=Math.max(0,Math.min(17,v+(held?13:-5)*dt))
   const ramp=x%32
-  if(ramp>=8 && ramp<15)v=Math.max(v,Math.min(17,10+ramp-8))
+  if(!isLoop(Math.floor(x/32))&&ramp>=8 && ramp<15)v=Math.max(v,Math.min(17,10+ramp-8))
  }
+ const previous=x
  x+=v*dt
+ const sectionIndex=Math.floor(x/32)
+ const center=sectionIndex*32+16
+ if(!air&&isLoop(sectionIndex)&&previous<center&&x>=center){
+  loop={center,angle:0}
+  x=center
+  el("hint").textContent="360° 루프!"
+  return
+ }
  const ground=course(x)
  if(!air&&ground===null){
   air=true
@@ -155,7 +190,10 @@ function update(dt){
   if(ground!==null&&y<=ground){
    const tilt=slope(x)
    const lean=Math.abs(Math.atan2(Math.sin(angle-tilt),Math.cos(angle-tilt)))
-   if(lean>50*Math.PI/180)return stop(lean>Math.PI/2?"crash":"tilted")
+   if(lean>50*Math.PI/180){
+    y=ground
+    return stop(lean>=Math.PI/2?"crash":"tilted")
+   }
 
    const flips=Math.floor((spin+.35)/tau)
    if(flips){bonus+=flips*100;message('360° 턴 × '+flips+'  +'+flips*100)}
@@ -170,7 +208,7 @@ function update(dt){
  }
  const section=Math.floor(x/32)
  const jewel=section*32+18
- if(!taken.has(section)&&Math.abs(x-jewel)<1.2&&Math.abs(y-4.5)<2.1){
+ if(!isLoop(section)&&!taken.has(section)&&Math.abs(x-jewel)<1.2&&Math.abs(y-4.5)<2.1){
   taken.add(section)
   coins++
   bonus+=20
@@ -179,7 +217,7 @@ function update(dt){
  score=Math.floor(x)+bonus
  el('score').textContent=score+'점'
  el('turn').classList.toggle('active',queued||turnLeft>0)
- el('hint').textContent=queued?'다음 점프에 360° 턴':air&&turnLeft>0?'360° 턴 · 착지 준비':air?'바퀴가 아래일 때 손을 떼세요':'길게 눌러 가속'
+ el('hint').textContent=isLoop(section)&&x%32<16?'루프에서는 계속 누르세요':queued?'다음 점프에 360° 턴':air&&turnLeft>0?'360° 턴 · 착지 준비':air?'바퀴가 아래일 때 손을 떼세요':'길게 눌러 가속'
 }
 function draw(){
  const sky=ctx.createLinearGradient(0,0,0,height)
@@ -188,9 +226,9 @@ function draw(){
  sky.addColorStop(1,'#fb8091')
  ctx.fillStyle=sky
  ctx.fillRect(0,0,width,height)
- const origin=width*.26
- const floor=height*.71+Math.max(0,y-2)*scale*.65
- const px=pos=>origin+(pos-x)*scale
+ const origin=loop?width*.5:width*.26
+ const floor=height*.71+(loop?0:Math.max(0,y-2)*scale*.65)
+ const px=pos=>origin+(pos-(loop?loop.center:x))*scale
  const py=pos=>floor-pos*scale
  ctx.fillStyle='#ffda8a'
  ctx.beginPath()
@@ -210,7 +248,7 @@ function draw(){
  const first=Math.floor((x-origin/scale)/32)
  for(let section=first;section<=first+2;section++){
   const offset=section*32
-  for(const [a,b] of [[0,15],[21,32]]){
+  for(const [a,b] of (isLoop(section)?[[0,32]]:[[0,15],[21,32]])){
    ctx.beginPath()
    for(let n=0;n<=(b-a)*10;n++){
     const pos=offset+a+n/10
@@ -229,7 +267,29 @@ function draw(){
    ctx.fillStyle=road
    ctx.fill()
   }
-  if(!taken.has(section)){
+  if(isLoop(section)){
+   const cx=px(offset+16),cy=py(radius)
+   ctx.beginPath()
+   ctx.arc(cx,cy,radius*scale,0,tau)
+   ctx.strokeStyle='#1056ce'
+   ctx.lineWidth=scale*.68
+   ctx.stroke()
+   ctx.strokeStyle='#80dfff'
+   ctx.lineWidth=scale*.22
+   ctx.stroke()
+   for(let j=0;j<3;j++){
+    const direction=j===1?-1:1
+    const tx=cx+(j-1)*1.6*scale
+    ctx.beginPath()
+    ctx.moveTo(tx,cy-direction*scale*.8)
+    ctx.lineTo(tx-scale*.58,cy+direction*scale*.42)
+    ctx.lineTo(tx+scale*.58,cy+direction*scale*.42)
+    ctx.closePath()
+    ctx.fillStyle='#ffe376'
+    ctx.fill()
+   }
+  }
+  if(!isLoop(section)&&!taken.has(section)){
    ctx.save()
    ctx.translate(px(offset+18),py(4.5))
    ctx.rotate(Math.PI/4)
@@ -239,8 +299,9 @@ function draw(){
   }
  }
  ctx.save()
- ctx.translate(origin,py(y)-scale*.52)
+ ctx.translate(px(x),py(y))
  ctx.rotate(-angle)
+ ctx.translate(0,-scale*.52)
  ctx.scale(scale,scale)
  if(held&&!air){
   ctx.fillStyle='#ffdc6e'
