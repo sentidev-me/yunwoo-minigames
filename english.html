@@ -358,9 +358,46 @@ function next(text,action) {
  el('next').textContent=text
  el('next').onclick=action
 }
+function previewLevel(number) {
+ reset('preview')
+ const list=el('list')
+ const controls=document.createElement('div')
+ controls.style.cssText='display:flex;align-items:center;gap:8px'
+ const input=document.createElement('input')
+ input.type='number'
+ input.min=1
+ input.max=1000
+ input.value=number
+ input.setAttribute('aria-label','단계 번호')
+ const previous=button('←',()=>previewLevel(number-1))
+ const following=button('→',()=>previewLevel(number+1))
+ previous.disabled=number===1
+ following.disabled=number===1000
+ const go=button('보기',()=>{
+  if(input.value && input.validity.valid) previewLevel(input.valueAsNumber)
+  else el('feedback').textContent='1부터 1,000까지 입력해 주세요.'
+ })
+ input.onkeydown=e=>{if(e.key==='Enter')go.click()}
+ controls.append(previous,input,go,following)
+ list.append(controls,button('현재 단계 공부로 돌아가기',study))
+ const cards=lesson(number)
+ for(const [title,items] of [['단어 6개',cards.slice(0,6)],['문장 14개',cards.slice(6)]]) {
+  const heading=document.createElement('h2')
+  heading.textContent=number+'단계 · '+title
+  list.append(heading)
+  for(const [english,korean] of items) {
+   list.append(button(english+' · '+korean,()=>speak(english)))
+  }
+ }
+}
 function study() {
  reset('study')
- if(state.passed===1000) return openFeature(9)
+ el('list').append(button('단계별 단어 보기',()=>previewLevel(level())))
+ if(state.passed===1000) {
+  el('feedback').textContent='1,000단계 완주!'
+  next('완주 기록',()=>openFeature(9))
+  return
+ }
  if(state.studied===20) {
   el('feedback').textContent='공부 완료! 20문제를 모두 맞히면 레벨업해요.'
   next('퀴즈 시작',quiz)
