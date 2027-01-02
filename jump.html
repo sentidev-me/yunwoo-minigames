@@ -17,6 +17,12 @@ button,a,output{background:#17264be6;color:white;border:0;border-radius:16px;pad
 #jump{width:90px;height:90px;background:#fa4677;font-size:21px;box-shadow:0 5px #af224b}
 #rideMenu{position:fixed;left:12px;top:66px;display:grid;gap:6px}
 #rideMenu button{font-size:14px;padding:10px 12px;background:#47226ee8}
+#ridesPanel{width:min(92vw,460px);max-height:80dvh;border:0;border-radius:18px;background:#17264b;color:white;padding:16px;overflow:auto;touch-action:pan-y}
+#ridesPanel::backdrop{background:#11234499}
+#rideList{display:grid;grid-template-columns:1fr 1fr;gap:8px;touch-action:pan-y}
+#rideList button{background:#3e5796;touch-action:pan-y;font-size:14px}
+#rideList button:nth-child(-n+7){background:#b32b56}
+#closeRides{float:right;background:#ffdb55;color:#17264b}
 #rideMenu #visit{background:#ffdb55;color:#19234b}
 #rideMenu button:disabled{opacity:.5}
 #exitRide{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#ffdb55;color:#19234b;padding:16px 32px}
@@ -32,10 +38,16 @@ button,a,output{background:#17264be6;color:white;border:0;border-radius:16px;pad
 <div id="message"></div>
 <div id="rideMenu">
  <button id="visit">🎢 놀이공원</button>
+ <button id="choose">놀이기구 20개</button>
  <button id="coaster">🎢 롤러코스터</button>
  <button id="ferris">🎡 대관람차</button>
  <button id="merry">🎠 회전목마</button>
 </div>
+<dialog id="ridesPanel">
+ <button id="closeRides">닫기</button>
+ <h2>놀이기구 고르기</h2>
+ <div id="rideList"></div>
+</dialog>
 <button id="exitRide" hidden>내리기</button>
 <footer><div id="pad" aria-label="이동"><div id="stick"></div></div><button id="jump">점프</button></footer>
 <div id="result" hidden><h1>구름 정상 도착!</h1><p id="stats"></p><button id="again">다시 도전</button></div>
@@ -75,8 +87,10 @@ block(player,0,1.92,0,.78,.72,.72,0xffc88a)
 block(player,0,2.32,0,.88,.22,.82,0x301b50)
 block(player,0,2.25,-.43,.82,.1,.32,0xff456b)
 block(player,0,1.22,.29,.59,.66,.24,0xffad29)
-const legs=[],arms=[]
+const legs=[],arms=[],knees=[]
 for(const side of [-1,1]){
+ knees.push(block(player,side*.22,.6,-.26,.37,.32,.66,0x394d82))
+ knees.at(-1).visible=false
  legs.push(block(player,side*.22,.34,0,.37,.68,.43,0x394d82))
  arms.push(block(player,side*.57,1.08,0,.26,.85,.4,0xff547a))
  block(player,side*.17,1.96,-.365,.09,.12,.025,0x241938)
@@ -113,14 +127,14 @@ function platform(x,y,z,w,d,kind='normal'){
  return p
 }
 const start=platform(0,0,0,6,6,'checkpoint')
-const plaza={id:1,x:-19,y:0,z:-5,w:32,d:36,kind:'plaza',mesh:new THREE.Group()}
+const plaza={id:1,x:-51,y:0,z:-25,w:96,d:80,kind:'plaza',mesh:new THREE.Group()}
 plaza.mesh.position.set(plaza.x,0,plaza.z)
 scene.add(plaza.mesh)
-block(plaza.mesh,0,-.55,0,32,1.1,36,0x49cbb6)
-block(plaza.mesh,0,-.04,0,31.5,.08,35.5,0xffe8b6)
-for(let i=0;i<8;i++)block(plaza.mesh,14-i*2,.01,5,1.7,.03,3,0xffa66b)
-for(const x of [-15.7,15.7])block(plaza.mesh,x,.05,0,.35,.1,36,0xff8e64)
-for(const z of [-17.8,17.8])block(plaza.mesh,0,.05,z,32,.1,.35,0xff8e64)
+block(plaza.mesh,0,-.55,0,96,1.1,80,0x49cbb6)
+block(plaza.mesh,0,-.04,0,95.5,.08,79.5,0xffe8b6)
+for(let i=0;i<46;i++)block(plaza.mesh,46-i*2,.01,25,1.7,.03,3,0xffa66b)
+for(const x of [-47.7,47.7])block(plaza.mesh,x,.05,0,.35,.1,80,0xff8e64)
+for(const z of [-39.8,39.8])block(plaza.mesh,0,.05,z,96,.1,.35,0xff8e64)
 let depth=0,height=0
 for(let id=2;id<1000;id++){
  const part=(id-1)%20
@@ -168,7 +182,7 @@ const park=new THREE.Group()
 scene.add(park)
 const wheel=new THREE.Group()
 park.add(wheel)
-wheel.position.set(-27,5,-11)
+wheel.position.set(-25,5,-10)
 const rim=new THREE.Mesh(new THREE.TorusGeometry(4,.13,8,40),new THREE.MeshStandardMaterial({color:0xffdb43}))
 wheel.add(rim)
 const cabins=[]
@@ -179,7 +193,7 @@ for(let i=0;i<8;i++){
  cabins.push(block(wheel,Math.cos(a)*4,Math.sin(a)*4,0,1,.8,.9,palette[i%5]))
 }
 for(const side of [-1,1]){
- const leg=block(park,-27+side*1.2,2.3,-11,.32,5,.32,0xffffff)
+ const leg=block(park,-25+side*1.2,2.3,-10,.32,5,.32,0xffffff)
  leg.rotation.z=side*.48
 }
 const horses=[]
@@ -198,6 +212,84 @@ for(let i=0;i<6;i++){
  const a=i*Math.PI/3,x=2.2*Math.cos(a),z=2.2*Math.sin(a)
  block(carousel,x,1.65,z,.12,2.8,.12,0xffdf78)
  horses.push(block(carousel,x,1,z,.8,.65,1.1,palette[i%5]))
+}
+const attractions=[]
+const parkCoasters=[]
+const coasterNames=['벼락 급강하','불꽃 루프','쌍둥이 루프','폭풍 회전','하늘 낙하','용의 꼬리','악몽 대회전']
+function makeCoaster(i){
+ const group=new THREE.Group()
+ group.position.set(-14-(i%4)*24,0,-29-Math.floor(i/4)*23)
+ park.add(group)
+ const points=[]
+ for(let n=0;n<100;n++){
+  const a=n*Math.PI/50
+  const loops=[0,1,2,1,0,2,3][i]
+  const height=[16,11,10,14,21,13,15][i]
+  const rise=(1-Math.cos(a))/2
+  const drop=rise**(i===4?5:2)
+  const twist=loops*a
+  if(loops){
+   points.push(new THREE.Vector3(
+    7*Math.sin(a)+4.5*Math.sin(twist),
+    1.2+height*drop+4.5*(1-Math.cos(twist)),
+    5.5*Math.cos(a)+1.5*Math.sin(a*2)
+   ))
+  }else points.push(new THREE.Vector3(8*Math.sin(a),1.2+height*drop,6*Math.cos(a)))
+ }
+ const track=new THREE.CatmullRomCurve3(points,true)
+ const rail=new THREE.Mesh(new THREE.TubeGeometry(track,180,.19,6,true),new THREE.MeshStandardMaterial({color:palette[i%5]}))
+ group.add(rail)
+ for(let n=0;n<12;n++){
+  const pt=track.getPointAt(n/12)
+  block(group,pt.x,pt.y/2,pt.z,.18,pt.y,.18,0x8a77a4)
+ }
+ const train=[]
+ for(let n=0;n<3;n++){
+  const car=block(group,0,0,0,1.35,.5,1.65,n===0?0xf83154:0x253369)
+  train.push(car)
+ }
+ const ride={group,track,train,index:i,name:coasterNames[i],seat:train[0],kind:'coaster',frames:track.computeFrenetFrames(240,true)}
+ parkCoasters.push(ride)
+ attractions.push(ride)
+}
+for(let i=0;i<7;i++)makeCoaster(i)
+attractions.push({name:'대관람차',kind:'ferris',group:wheel,seat:cabins[0]})
+attractions.push({name:'회전목마',kind:'merry',group:carousel,seat:horses[0]})
+const extraNames=['자유 낙하','해적선','회전 컵','하늘 그네','우주 로켓','바이킹','빙글빙글','점프 타워','파도 그네','돌개바람','달나라 여행']
+const extras=[]
+for(let i=0;i<11;i++){
+ const group=new THREE.Group()
+ group.position.set(-10-(i%6)*15,0,i<6?8:-10)
+ if(i===6)group.position.x=-40
+ if(i>=7)group.position.x=-40-(i-6)*13
+ park.add(group)
+ const style=[0,1,2,3,0,1,2,0,3,2,3][i]
+ const color=palette[i%5]
+ roundPart(group,3.5,3.8,.5,.25,color)
+ const pivot=new THREE.Group()
+ group.add(pivot)
+ pivot.position.y=style===1?7:style===3?5:.5
+ if(style===0||style===3)block(group,0,5,0,.55,10,.55,0x464f7a)
+ if(style===1){
+  for(const z of [-1.8,1.8])block(group,0,3.5,z,.3,7,.3,0x464f7a)
+  block(pivot,0,-2.5,0,.25,5,.25,0xffbf43)
+ }
+ const seats=[]
+ for(let n=0;n<(style===1?1:4);n++){
+  const a=n*Math.PI/2
+  const x=style===1?0:Math.cos(a)*2.6,z=style===1?0:Math.sin(a)*2.6
+  const h=style===1?-5:style===3?-2:.6
+  if(style===3)block(pivot,x,-1,z,.1,2,.1,0xeeeeff)
+  if(style===2||style===0){
+   const arm=block(pivot,x/2,h-.3,z/2,2.6,.18,.25,0xffffff)
+   arm.rotation.y=-a
+  }
+  const seat=block(pivot,x,h,z,style===1?4:1.4,.55,1.5,color)
+  seats.push(seat)
+ }
+ const ride={name:extraNames[i],kind:'extra',group,seat:seats[0],pivot,style,index:i}
+ extras.push(ride)
+ attractions.push(ride)
 }
 const activeRides=new Map()
 function buildRide(ride){
@@ -220,7 +312,7 @@ function buildRide(ride){
 }
 function updatePark(z){
  const visible=rides.filter(ride=>Math.abs(ride.base.z-23-z)<75)
- if(currentId===1&&!visible.includes(rides[0]))visible.push(rides[0])
+
  for(const [ride,{group}] of activeRides){
   if(visible.includes(ride))continue
   scene.remove(group)
@@ -239,7 +331,28 @@ function animatePark(){
  const pos=player.position
  if(!riding){
   park.visible=plaza.mesh.visible=currentId===1
-  if(currentId===1&&!activeRides.has(rides[0]))buildRide(rides[0])
+  for(const {group} of activeRides.values())group.visible=currentId!==1
+ }
+ if(park.visible){
+  for(const ride of parkCoasters){
+   const speed=.085+ride.index*.009
+   ride.train.forEach((car,i)=>{
+    const t=(elapsed*speed+ride.index*.1+i*.018)%1
+    car.position.copy(ride.track.getPointAt(t))
+    const dir=ride.track.getTangentAt(t)
+    const side=ride.frames.binormals[Math.round(t*240)].clone().negate()
+    const up=dir.clone().cross(side).normalize()
+    car.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side,up,dir))
+    car.rotateZ(Math.sin(t*Math.PI*4)*.35)
+   })
+  }
+  for(const {pivot,style,index} of extras){
+   const t=elapsed*(1+index*.09)
+   if(style===0)pivot.position.y=1+8*((Math.sin(t)+1)/2)**.35
+   if(style===1)pivot.rotation.z=Math.sin(t)*1.2
+   if(style===2)pivot.rotation.y=t
+   if(style===3){pivot.rotation.y=t; pivot.position.y=5+Math.sin(t)*1.6}
+  }
  }
  wheel.rotation.z=elapsed*.35
  for(const cabin of cabins)cabin.rotation.z=-wheel.rotation.z
@@ -306,20 +419,23 @@ let riding=null
 const controls=document.querySelector('footer')
 function board(id,ride){
  if(riding||won||!ground||id!=="coaster"&&!park.visible)return
- const seat=id==='ferris'?cabins[0]:id==='merry'?horses[0]:activeRides.get(ride)?.train[0]
+ const seat=ride?.seat || (id==='ferris'?cabins[0]:id==='merry'?horses[0]:activeRides.get(ride)?.train[0])
  if(!seat)return
- riding={id,seat,position:player.position.clone(),rotation:player.rotation.y,platform:ground,offset:player.position.x-ground.mesh.position.x}
+ riding={id,seat,ride,position:player.position.clone(),rotation:player.rotation.y,platform:ground,offset:player.position.x-ground.mesh.position.x}
+ sit(true)
  clearMove()
  keys.clear()
  jumpQueued=0
  controls.hidden=el('rideMenu').hidden=el('reset').hidden=true
  el('exitRide').hidden=false
- notice(id==='coaster'?(ride.index+1)+'번 롤러코스터 출발!':el(id).textContent+' 탑승!')
+ notice(ride?.name ? ride.name+' 탑승!' : id==='coaster'?(ride.index+1)+'번 롤러코스터 출발!':el(id).textContent+' 탑승!')
 }
 function leaveRide(){
  if(!riding)return
  const {position,rotation,platform,offset}=riding
  riding=null
+ sit(false)
+ player.rotation.set(0,rotation,0)
  player.position.copy(position)
  player.position.x=platform.mesh.position.x+offset
  player.rotation.y=rotation
@@ -330,35 +446,59 @@ function leaveRide(){
  clearMove()
  notice('발판으로 돌아왔어요!')
 }
+function sit(seated){
+ for(let i=0;i<legs.length;i++){
+  knees[i].visible=seated
+  legs[i].position.z=seated?-.5:0
+  legs[i].position.y=seated?.29:.34
+  legs[i].rotation.x=0
+  arms[i].rotation.x=seated?.6:0
+ }
+}
+el('choose').onclick=()=>el('ridesPanel').showModal()
+el('closeRides').onclick=()=>el('ridesPanel').close()
+for(const ride of attractions){
+ const b=document.createElement('button')
+ b.textContent=(ride.kind==='coaster'?'🎢 ':'')+ride.name
+ b.onclick=()=>{
+  el('ridesPanel').close()
+  board(ride.kind,ride)
+ }
+ el('rideList').append(b)
+}
 el('exitRide').onclick=leaveRide
 el('ferris').onclick=()=>board('ferris')
 el('merry').onclick=()=>board('merry')
 el('coaster').onclick=()=>{
- const nearest=currentId===1?rides[0]:[...activeRides.keys()].sort((a,b)=>Math.abs(a.base.z-23-player.position.z)-Math.abs(b.base.z-23-player.position.z))[0]
+ const nearest=currentId===1?parkCoasters[0]:[...activeRides.keys()].sort((a,b)=>Math.abs(a.base.z-23-player.position.z)-Math.abs(b.base.z-23-player.position.z))[0]
  board('coaster',nearest)
 }
 const ray=new THREE.Raycaster()
 renderer.domElement.onpointerdown=e=>{
  if(riding||!ground||won)return
  ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera)
- const targets=[...Array.from(activeRides.values(),r=>r.group)]
- if(park.visible)targets.push(wheel,carousel)
+ const targets=Array.from(activeRides.values(),r=>r.group).filter(g=>g.visible)
+ if(park.visible)targets.push(...attractions.map(a=>a.group))
  let obj=ray.intersectObjects(targets,true)[0]?.object
  while(obj && !targets.includes(obj))obj=obj.parent
- if(obj===wheel)board('ferris')
- if(obj===carousel)board('merry')
+ const attraction=attractions.find(a=>a.group===obj)
+ if(attraction)return board(attraction.kind,attraction)
  for(const [ride,{group}] of activeRides)if(obj===group)board('coaster',ride)
 }
 function followSeat(){
- const {seat,id}=riding
+ const {seat,id,ride}=riding
  const pos=player.position
  seat.getWorldPosition(pos)
- pos.y+=.42
- const angle=id==='coaster'?seat.rotation.y+Math.PI: id==='merry'?carousel.rotation.y+Math.PI:0
- player.rotation.y=angle
+ const angle=id==='coaster'?seat.rotation.y+Math.PI:id==='merry'?carousel.rotation.y+Math.PI:ride?.pivot?.rotation.y||0
+ player.rotation.set(0,angle,0,'YXZ')
+ if(id==='coaster')player.quaternion.copy(seat.quaternion).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI))
+ const up=new THREE.Vector3(0,1,0).applyQuaternion(player.quaternion)
+ pos.addScaledVector(up,-.3)
  const distance=id==='merry'?5:6
- camera.position.set(pos.x+Math.sin(angle)*distance,pos.y+(id==='merry'?1.9:3.1),pos.z+Math.cos(angle)*distance)
- camera.lookAt(pos.x,pos.y+1.2,pos.z)
+ const back=new THREE.Vector3(0,0,1).applyQuaternion(player.quaternion)
+ camera.position.copy(pos).addScaledVector(back,distance).addScaledVector(up,id==='merry'?1.9:3.1)
+ camera.up.copy(up)
+ camera.lookAt(pos.clone().addScaledVector(up,1.2))
 }
 function jump(){if(!riding)jumpQueued=.15}
 el('jump').onpointerdown=jump
@@ -536,16 +676,17 @@ function animate(now){
   refreshCourse()
   if(!won)for(let i=0;i<5;i++)step(dt/5)
   for(const button of el("rideMenu").children)button.disabled=!ground
-  el("ferris").hidden=el("merry").hidden=currentId!==1
+  el("choose").hidden=el("ferris").hidden=el("merry").hidden=currentId!==1
  }
  const pos=player.position
  animatePark()
  if(riding)followSeat()
  else {
+ camera.up.set(0,1,0)
  if(currentId===1){
-  const wide=Math.max(1,0.85/camera.aspect)
-  camera.position.set(pos.x-7,pos.y+14*wide,pos.z+22*wide)
-  camera.lookAt(pos.x-10,pos.y+1,pos.z-5)
+  const wide=Math.max(1,0.95/camera.aspect)
+  camera.position.set(pos.x-10,pos.y+19*wide,pos.z+29*wide)
+  camera.lookAt(pos.x-14,pos.y+1,pos.z-8)
  }else{
  camera.position.set(pos.x,pos.y+3.4,pos.z+9.5)
  camera.lookAt(pos.x-2.1,pos.y+4.1,pos.z-4.5)

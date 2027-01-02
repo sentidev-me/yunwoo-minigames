@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>말랑이 놀이터</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;background:linear-gradient(#fff6ec,#ffdce8);color:#783258;font:bold 16px Arial,sans-serif;overflow:hidden}
+header,nav{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px}
+header{justify-content:space-between;font-size:14px}
+a,button{background:#fff;border:0;padding:12px 14px;border-radius:22px;text-decoration:none;font:inherit;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#b73571;color:white}
+canvas{flex:1;min-height:0;width:100%;touch-action:none;user-select:none}
+p{text-align:center;margin:10px 12px 24px}
+</style>
+<header><a href="games.html?v=10">← 게임방</a><strong>말랑이 놀이터</strong><button id="color">색 바꾸기</button></header>
+<nav><button id="soft" aria-pressed="true">말랑이</button><button id="ball" aria-pressed="false">통통볼</button><button id="pop" aria-pressed="false">뽀뽀볼</button></nav>
+<canvas id="toy" aria-label="손으로 누르거나 끌어 보세요"></canvas>
+<p id="hint">꾹 누르거나 옆으로 늘려 보세요.</p>
+<script>
+const el=id=>document.getElementById(id)
+const canvas=el('toy'),ctx=canvas.getContext('2d')
+const colors=['#ff85ae','#7bcde9','#8bddb6','#bd94f4','#ffbb57']
+let popping=false
+const bubbles=[]
+let color=0,ball=false,w,h,r,x,y,vx=0,vy=0,stretch=0,velocity=0
+let pointer=null,px,py,offsetX,offsetY,pressed=0
+function reset(){
+ x=w/2
+ y=ball?h*.35:h/2
+ vx=vy=stretch=velocity=pressed=0
+ pointer=null
+}
+function resize(){
+ w=canvas.clientWidth
+ h=canvas.clientHeight
+ r=Math.min(w*.33,h*.32,170)*(ball?.65:1)
+ const d=Math.min(2,devicePixelRatio)
+ canvas.width=w*d
+ canvas.height=h*d
+ ctx.setTransform(d,0,0,d,0,0)
+ reset()
+}
+resize()
+addEventListener('resize',resize)
+function select(isBall,isPop=false){
+ popping=isPop
+ el("pop").setAttribute("aria-pressed",popping)
+ bubbles.length=0
+ for(let row=-2;row<=2;row++)for(let col=-2;col<=2;col++){
+  if(row*row+col*col<=5)bubbles.push({x:col*.35,y:row*.35,down:false})
+ }
+ ball=isBall
+ el('soft').setAttribute('aria-pressed',!ball&&!popping)
+ el('ball').setAttribute('aria-pressed',ball)
+ el('hint').textContent=popping?'동그란 돌기를 눌러 보세요. 다시 누르면 올라와요.':ball?'공을 잡고 던져 보세요!':'꾹 누르거나 옆으로 늘려 보세요.'
+ resize()
+}
+el('soft').onclick=()=>select(false)
+el('ball').onclick=()=>select(true)
+el('pop').onclick=()=>select(false,true)
+el('color').onclick=()=>color=(color+1)%colors.length
+canvas.onpointerdown=e=>{
+ if(pointer!==null||Math.hypot(e.offsetX-x,e.offsetY-y)>r*1.2)return
+ if(popping){
+  const bubble=bubbles.find(b=>Math.hypot(e.offsetX-x-b.x*r,e.offsetY-y-b.y*r)<r*.17)
+  if(bubble)bubble.down=!bubble.down
+  return
+ }
+ pointer=e.pointerId
+ canvas.setPointerCapture(pointer)
+ px=e.offsetX
+ py=e.offsetY
+ offsetX=x-px
+ offsetY=y-py
+ pressed=1
+ vx=vy=0
+}
+canvas.onpointermove=e=>{
+ if(e.pointerId!==pointer)return
+ const dx=e.offsetX-px,dy=e.offsetY-py
+ px=e.offsetX
+ py=e.offsetY
+ if(ball){
+  x=Math.max(r,Math.min(w-r,px+offsetX))
+  y=Math.max(r,Math.min(h-r,py+offsetY))
+  vx=dx*45
+  vy=dy*45
+ }
+}
+canvas.onlostpointercapture=e=>{
+ if(pointer!==e.pointerId)return
+ pointer=null
+ pressed=0
+}
+function update(dt){
+ if(ball&&pointer===null){
+  vy+=1100*dt
+  x+=vx*dt
+  y+=vy*dt
+  if(x<r||x>w-r){x=Math.max(r,Math.min(w-r,x));vx*=-.84}
+  if(y<r||y>h-r){
+   y=Math.max(r,Math.min(h-r,y))
+   vy*=-.82
+   vx*=.95
+   if(y===h-r&&Math.abs(vy)<55)vy=0
+   stretch=-.2
+  }
+ }else if(!ball){
+  const target=pressed?Math.min(.65,Math.hypot(px-x,py-y)/r*.5):0
+  velocity+=(target-stretch)*dt*155
+  velocity*=Math.exp(-dt*7)
+  stretch+=velocity*dt
+ }
+ if(ball)stretch*=Math.exp(-dt*12)
+}
+function draw(){
+ ctx.clearRect(0,0,w,h)
+ ctx.fillStyle='#934b6d22'
+ ctx.beginPath()
+ ctx.ellipse(x,h-6,r*.9,6,0,0,Math.PI*2)
+ ctx.fill()
+ ctx.save()
+ ctx.translate(x,y)
+ const angle=ball?Math.PI/2:Math.atan2((py||y)-y,(px||x)-x)
+ ctx.rotate(angle)
+ ctx.scale(1+stretch,1-stretch*.46-(pressed&&!ball?.18:0))
+ ctx.rotate(-angle)
+ const fill=ctx.createRadialGradient(-r*.3,-r*.4,2,0,0,r)
+ fill.addColorStop(0,'#fff9f0')
+ fill.addColorStop(.55,colors[color])
+ fill.addColorStop(1,colors[color])
+ ctx.fillStyle=fill
+ ctx.beginPath()
+ ctx.arc(0,0,r,0,Math.PI*2)
+ ctx.fill()
+ if(popping){
+  for(const b of bubbles){
+   const bx=b.x*r,by=b.y*r
+   const shade=ctx.createRadialGradient(bx,by,0,bx,by,r*.15)
+   shade.addColorStop(0,b.down?'#ad5482':'#fff8ee')
+   shade.addColorStop(1,b.down?'#ed97bb':'#db668d')
+   ctx.fillStyle=shade
+   ctx.beginPath()
+   ctx.arc(bx,by,r*.15,0,Math.PI*2)
+   ctx.fill()
+  }
+  ctx.restore()
+  return
+ }
+ ctx.fillStyle='#532d48'
+ for(const s of [-1,1]){
+  ctx.beginPath()
+  ctx.ellipse(s*r*.34,-r*.07,r*.055,r*(pressed?.025:.09),0,0,Math.PI*2)
+  ctx.fill()
+ }
+ ctx.lineWidth=4
+ ctx.strokeStyle='#532d48'
+ ctx.beginPath()
+ ctx.arc(0,r*.08,r*.17,0,Math.PI)
+ ctx.stroke()
+ ctx.restore()
+}
+let last=performance.now()
+function frame(now){
+ const dt=Math.max(0,Math.min(.04,(now-last)/1000))
+ last=now
+ for(let i=0;i<4;i++)update(dt/4)
+ draw()
+ requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script>
+</html>
