@@ -122,10 +122,12 @@ for(let id=2;id<1000;id++){
  const bridge=type===2 && part%3===0 && !checkpoint
  const kind=checkpoint?'checkpoint':spring?'spring':moving?'moving':bridge?'bridge':'normal'
  const x=checkpoint||moving||bridge?0:Math.sin(part*(type===4?1.7:.75))*2.2
- const y=height+=type===3 && part===10?4.5:2.6
+ const downhill=type===4 && part>=5 && part<=10
+ const y=height+=downhill?-1.8:type===3 && part===10?4.5:2.6
  depth+=type===3 && part===10?6:3.5
  const size=checkpoint?6:bridge?6:type===4?3.3:4
  const p=platform(x,y,-depth,size,size,kind)
+ if(downhill)block(p.mesh,0,.025,0,1.8,.06,.22,0xffffff)
  if(bridge){
   const bar=block(p.mesh,0,.43,0,5.6,.38,.42,0xff2244)
   hazards.push({p,bar})
@@ -417,6 +419,8 @@ function step(dt){
   if(vy<=0&&old>=p.y-.001&&pos.y<=p.y){
    ground=p
    if(currentId!==p.id){
+    if(p.id%100===85)notice("내리막 시작!")
+    if(p.id%100===91)notice("다시 올라가요!")
     currentId=p.id
     update()
    }
