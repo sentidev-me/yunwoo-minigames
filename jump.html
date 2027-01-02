@@ -17,6 +17,7 @@ button,a,output{background:#17264be6;color:white;border:0;border-radius:16px;pad
 #jump{width:90px;height:90px;background:#fa4677;font-size:21px;box-shadow:0 5px #af224b}
 #rideMenu{position:fixed;left:12px;top:66px;display:grid;gap:6px}
 #rideMenu button{font-size:14px;padding:10px 12px;background:#47226ee8}
+#rideMenu #visit{background:#ffdb55;color:#19234b}
 #rideMenu button:disabled{opacity:.5}
 #exitRide{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#ffdb55;color:#19234b;padding:16px 32px}
 #rideMenu[hidden],#exitRide[hidden],footer[hidden]{display:none}
@@ -30,6 +31,7 @@ button,a,output{background:#17264be6;color:white;border:0;border-radius:16px;pad
 <header><a href="games.html?v=6">← 게임방</a><output id="stage"></output><output id="gems"></output><button id="reset">복귀</button></header>
 <div id="message"></div>
 <div id="rideMenu">
+ <button id="visit">🎢 놀이공원</button>
  <button id="coaster">🎢 롤러코스터</button>
  <button id="ferris">🎡 대관람차</button>
  <button id="merry">🎠 회전목마</button>
@@ -237,6 +239,7 @@ function animatePark(){
  const pos=player.position
  if(!riding){
   park.visible=plaza.mesh.visible=currentId===1
+  if(currentId===1&&!activeRides.has(rides[0]))buildRide(rides[0])
  }
  wheel.rotation.z=elapsed*.35
  for(const cabin of cabins)cabin.rotation.z=-wheel.rotation.z
@@ -272,10 +275,12 @@ function update(){
  el('stage').textContent='발판 '+(ground?.id || currentId)+'/1000'
  el('gems').textContent='💎 '+collected+'/'+crystals.length
 }
-function respawn(){
- player.position.set(checkpoint.x,checkpoint.y,checkpoint.z)
- ground=checkpoint
- currentId=checkpoint.id
+function respawn(destination=checkpoint){
+ player.position.set(destination.x,destination.y,destination.z)
+ ground=destination
+ currentId=destination.id
+ el("visit").textContent=currentId===1&&checkpoint!==start?"이어하기 · "+checkpoint.id+"번":"놀이공원"
+ el("visit").hidden=currentId===1&&checkpoint===start
  refreshCourse()
  vy=0
  airJump=true
@@ -357,7 +362,13 @@ function followSeat(){
 }
 function jump(){if(!riding)jumpQueued=.15}
 el('jump').onpointerdown=jump
-el('reset').onclick=respawn
+el('reset').onclick=()=>respawn()
+el('visit').onclick=()=>{
+ clearMove()
+ keys.clear()
+ respawn(currentId===1?checkpoint:start)
+ notice(currentId===1?'왼쪽 놀이공원에 도착!':'저장한 발판에서 이어하기')
+}
 el('again').onclick=restart
 addEventListener('keydown',e=>{
  if(e.code==='Escape'&&riding)leaveRide()
@@ -434,6 +445,8 @@ function step(dt){
     if(p.id%100===85)notice("내리막 시작!")
     if(p.id%100===91)notice("다시 올라가요!")
     currentId=p.id
+    el("visit").hidden=currentId===1&&checkpoint===start
+    el("visit").textContent=currentId===1?"이어하기 · "+checkpoint.id+"번":"놀이공원"
     update()
    }
    pos.y=p.y
@@ -509,7 +522,7 @@ try{
   collected=crystals.filter(j=>!j.visible).length
  }
 }catch{}
-respawn()
+respawn(start)
 notice('왼쪽으로 가면 놀이공원!')
 let previous=performance.now()
 function animate(now){
