@@ -111,6 +111,14 @@ function platform(x,y,z,w,d,kind='normal'){
  return p
 }
 const start=platform(0,0,0,6,6,'checkpoint')
+const plaza={id:1,x:-19,y:0,z:-5,w:32,d:36,kind:'plaza',mesh:new THREE.Group()}
+plaza.mesh.position.set(plaza.x,0,plaza.z)
+scene.add(plaza.mesh)
+block(plaza.mesh,0,-.55,0,32,1.1,36,0x49cbb6)
+block(plaza.mesh,0,-.04,0,31.5,.08,35.5,0xffe8b6)
+for(let i=0;i<8;i++)block(plaza.mesh,14-i*2,.01,5,1.7,.03,3,0xffa66b)
+for(const x of [-15.7,15.7])block(plaza.mesh,x,.05,0,.35,.1,36,0xff8e64)
+for(const z of [-17.8,17.8])block(plaza.mesh,0,.05,z,32,.1,.35,0xff8e64)
 let depth=0,height=0
 for(let id=2;id<1000;id++){
  const part=(id-1)%20
@@ -158,7 +166,7 @@ const park=new THREE.Group()
 scene.add(park)
 const wheel=new THREE.Group()
 park.add(wheel)
-wheel.position.set(-9,5,-21)
+wheel.position.set(-27,5,-11)
 const rim=new THREE.Mesh(new THREE.TorusGeometry(4,.13,8,40),new THREE.MeshStandardMaterial({color:0xffdb43}))
 wheel.add(rim)
 const cabins=[]
@@ -169,13 +177,13 @@ for(let i=0;i<8;i++){
  cabins.push(block(wheel,Math.cos(a)*4,Math.sin(a)*4,0,1,.8,.9,palette[i%5]))
 }
 for(const side of [-1,1]){
- const leg=block(park,-9+side*1.2,2.3,-21,.32,5,.32,0xffffff)
+ const leg=block(park,-27+side*1.2,2.3,-11,.32,5,.32,0xffffff)
  leg.rotation.z=side*.48
 }
 const horses=[]
 const carousel=new THREE.Group()
 park.add(carousel)
-carousel.position.set(-6.4,0,-10)
+carousel.position.set(-10,.25,-4)
 function roundPart(parent,top,bottom,h,y,color){
  const shape=new THREE.Mesh(new THREE.CylinderGeometry(top,bottom,h,12),new THREE.MeshStandardMaterial({color}))
  shape.position.y=y
@@ -192,7 +200,8 @@ for(let i=0;i<6;i++){
 const activeRides=new Map()
 function buildRide(ride){
  const group=new THREE.Group()
- group.position.set(-10,ride.base.y,ride.base.z-23)
+ if(ride.index===0)group.position.set(-18,0,-6)
+ else group.position.set(-10,ride.base.y,ride.base.z-23)
  scene.add(group)
  const rail=new THREE.Mesh(new THREE.TubeGeometry(ride.track,100,.16,6,true),new THREE.MeshStandardMaterial({color:ride.color}))
  group.add(rail)
@@ -209,6 +218,7 @@ function buildRide(ride){
 }
 function updatePark(z){
  const visible=rides.filter(ride=>Math.abs(ride.base.z-23-z)<75)
+ if(currentId===1&&!visible.includes(rides[0]))visible.push(rides[0])
  for(const [ride,{group}] of activeRides){
   if(visible.includes(ride))continue
   scene.remove(group)
@@ -225,8 +235,9 @@ function updatePark(z){
 }
 function animatePark(){
  const pos=player.position
- const base=platforms[currentId-1]
- if(!riding)park.position.set(0,Math.max(base.y,pos.y-3)-1,pos.z)
+ if(!riding){
+  park.visible=plaza.mesh.visible=currentId===1
+ }
  wheel.rotation.z=elapsed*.35
  for(const cabin of cabins)cabin.rotation.z=-wheel.rotation.z
  carousel.rotation.y=elapsed*.85
@@ -284,12 +295,12 @@ function restart(){
  save()
  el('result').hidden=true
  respawn()
- notice('위로 점프해 정상까지 올라가요!')
+ notice('왼쪽으로 가면 놀이공원!')
 }
 let riding=null
 const controls=document.querySelector('footer')
 function board(id,ride){
- if(riding||won||!ground)return
+ if(riding||won||!ground||id!=="coaster"&&!park.visible)return
  const seat=id==='ferris'?cabins[0]:id==='merry'?horses[0]:activeRides.get(ride)?.train[0]
  if(!seat)return
  riding={id,seat,position:player.position.clone(),rotation:player.rotation.y,platform:ground,offset:player.position.x-ground.mesh.position.x}
@@ -318,14 +329,15 @@ el('exitRide').onclick=leaveRide
 el('ferris').onclick=()=>board('ferris')
 el('merry').onclick=()=>board('merry')
 el('coaster').onclick=()=>{
- const nearest=[...activeRides.keys()].sort((a,b)=>Math.abs(a.base.z-23-player.position.z)-Math.abs(b.base.z-23-player.position.z))[0]
+ const nearest=currentId===1?rides[0]:[...activeRides.keys()].sort((a,b)=>Math.abs(a.base.z-23-player.position.z)-Math.abs(b.base.z-23-player.position.z))[0]
  board('coaster',nearest)
 }
 const ray=new THREE.Raycaster()
 renderer.domElement.onpointerdown=e=>{
  if(riding||!ground||won)return
  ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera)
- const targets=[wheel,carousel,...Array.from(activeRides.values(),r=>r.group)]
+ const targets=[...Array.from(activeRides.values(),r=>r.group)]
+ if(park.visible)targets.push(wheel,carousel)
  let obj=ray.intersectObjects(targets,true)[0]?.object
  while(obj && !targets.includes(obj))obj=obj.parent
  if(obj===wheel)board('ferris')
@@ -479,6 +491,7 @@ function refreshCourse(){
   p.mesh.visible=p.z>z-55 && p.z<z+25
   return p.mesh.visible
  })
+ if(nearby.includes(start))nearby.push(plaza)
  nearbyGems=crystals.filter(j=>j.parent.visible)
  nearbyBars=hazards.filter(({p})=>p.mesh.visible)
  updatePark(z)
@@ -497,7 +510,7 @@ try{
  }
 }catch{}
 respawn()
-notice('위로 점프해 정상까지 올라가요!')
+notice('왼쪽으로 가면 놀이공원!')
 let previous=performance.now()
 function animate(now){
  const dt=Math.max(0,Math.min(.08,(now-previous)/1000))
@@ -510,13 +523,20 @@ function animate(now){
   refreshCourse()
   if(!won)for(let i=0;i<5;i++)step(dt/5)
   for(const button of el("rideMenu").children)button.disabled=!ground
+  el("ferris").hidden=el("merry").hidden=currentId!==1
  }
  const pos=player.position
  animatePark()
  if(riding)followSeat()
  else {
+ if(currentId===1){
+  const wide=Math.max(1,0.85/camera.aspect)
+  camera.position.set(pos.x-7,pos.y+14*wide,pos.z+22*wide)
+  camera.lookAt(pos.x-10,pos.y+1,pos.z-5)
+ }else{
  camera.position.set(pos.x,pos.y+3.4,pos.z+9.5)
  camera.lookAt(pos.x-2.1,pos.y+4.1,pos.z-4.5)
+ }
  }
  renderer.render(scene,camera)
  requestAnimationFrame(animate)
